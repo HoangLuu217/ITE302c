@@ -407,6 +407,111 @@
     return activeViewName() === "quiz" && session && session.mode === "exam" && !session.finished;
   }
 
+  // ==================== LIQUID GLASS SLIDING INDICATOR ====================
+  const GLASS_SLIDER_IDS = ["mainNav", "dockNav", "fcModeToggle"];
+
+  function ensureGlassSlider(container) {
+    if (!container) return null;
+    let slider = container.querySelector(":scope > .glass-slider");
+    if (!slider) {
+      slider = document.createElement("span");
+      slider.className = "glass-slider";
+      slider.setAttribute("aria-hidden", "true");
+      const lens = document.createElement("span");
+      lens.className = "glass-slider-lens";
+      slider.appendChild(lens);
+      container.insertBefore(slider, container.firstChild);
+      container.classList.add("has-slider");
+    }
+    return slider;
+  }
+
+  function syncGlassSlider(container, { instant = false } = {}) {
+    if (!container) return;
+    const slider = ensureGlassSlider(container);
+    if (!slider) return;
+
+    if (container.offsetWidth === 0 || container.offsetHeight === 0) {
+      slider.dataset.ready = "0";
+      return;
+    }
+
+    const active = container.querySelector(".nav-tab.active, .dock-tab.active, .seg-btn.active");
+    if (!active || active.offsetWidth === 0) {
+      slider.classList.remove("visible", "is-gliding");
+      slider.dataset.ready = "0";
+      return;
+    }
+
+    let x, y;
+    if (active.offsetParent === container) {
+      x = active.offsetLeft;
+      y = active.offsetTop;
+    } else {
+      const cr = container.getBoundingClientRect();
+      const ar = active.getBoundingClientRect();
+      x = ar.left - cr.left + container.scrollLeft - container.clientLeft;
+      y = ar.top - cr.top + container.scrollTop - container.clientTop;
+    }
+    const w = active.offsetWidth;
+    const h = active.offsetHeight;
+
+    const prevX = parseFloat(slider.dataset.lastX || "NaN");
+    const shouldSnap = instant || slider.dataset.ready !== "1" || Number.isNaN(prevX);
+
+    if (shouldSnap) {
+      clearTimeout(slider._glideTimer);
+      slider.classList.add("no-anim");
+      slider.classList.remove("is-gliding");
+      slider.style.setProperty("--gx", `${x}px`);
+      slider.style.setProperty("--gy", `${y}px`);
+      slider.style.setProperty("--gw", `${w}px`);
+      slider.style.setProperty("--gh", `${h}px`);
+      slider.classList.add("visible");
+      void slider.offsetWidth;
+      slider.classList.remove("no-anim");
+      slider.dataset.ready = "1";
+    } else {
+      slider.style.setProperty("--gx", `${x}px`);
+      slider.style.setProperty("--gy", `${y}px`);
+      slider.style.setProperty("--gw", `${w}px`);
+      slider.style.setProperty("--gh", `${h}px`);
+      slider.classList.add("visible");
+
+      const dx = x - prevX;
+      if (Math.abs(dx) > 1) {
+        slider.dataset.dir = dx > 0 ? "right" : "left";
+        clearTimeout(slider._glideTimer);
+        slider.classList.remove("is-gliding");
+        void slider.offsetWidth;
+        slider.classList.add("is-gliding");
+        slider._glideTimer = setTimeout(() => {
+          slider.classList.remove("is-gliding");
+        }, 480);
+      }
+    }
+
+    slider.dataset.lastX = String(x);
+  }
+
+  function syncNavSliders({ instant = false } = {}) {
+    syncGlassSlider($("mainNav"), { instant });
+    syncGlassSlider($("dockNav"), { instant });
+  }
+
+  function syncAllGlassSliders({ instant = false } = {}) {
+    GLASS_SLIDER_IDS.forEach(id => syncGlassSlider($(id), { instant }));
+  }
+
+  let sliderResizeRaf = 0;
+  window.addEventListener("resize", () => {
+    cancelAnimationFrame(sliderResizeRaf);
+    sliderResizeRaf = requestAnimationFrame(() => syncAllGlassSliders({ instant: true }));
+  });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => syncAllGlassSliders({ instant: true }));
+  }
+
   function showView(name, { pushHash = true } = {}) {
     if (name !== "quiz") pauseTimer();
     else if (session && session.mode === "exam" && !session.finished && session.timeLeftSec > 0) startExamTimer();
@@ -415,6 +520,7 @@
     document.querySelectorAll(".nav-tab, .drawer-nav-item, .dock-tab").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.view === name);
     });
+    syncNavSliders({ instant: false });
 
     if (name === "home") renderHome();
     if (name === "bank") renderBank();
@@ -429,6 +535,7 @@
     }
 
     syncResponsiveToolbars();
+    syncGlassSlider($("fcModeToggle"), { instant: true });
     syncHash(pushHash);
     window.scrollTo({ top: 0, behavior: "instant" });
   }
@@ -449,6 +556,7 @@
     $("btnMobileMenu").setAttribute("aria-expanded", "true");
     document.body.classList.add("drawer-open");
     if (scrollTop) $("mobileDrawerBody").scrollTop = 0;
+    requestAnimationFrame(() => syncGlassSlider($("fcModeToggle"), { instant: true }));
   }
 
   function closeMobileDrawer() {
@@ -548,12 +656,18 @@
 
     if (!mobile && mobileDrawerOpen) closeMobileDrawer();
     updateMobileSlimBars();
+    requestAnimationFrame(() => syncGlassSlider($("fcModeToggle"), { instant: true }));
+  }
+
+  function handleViewportModeChange() {
+    syncResponsiveToolbars();
+    requestAnimationFrame(() => syncNavSliders({ instant: true }));
   }
 
   if (MOBILE_MQ.addEventListener) {
-    MOBILE_MQ.addEventListener("change", syncResponsiveToolbars);
+    MOBILE_MQ.addEventListener("change", handleViewportModeChange);
   } else if (MOBILE_MQ.addListener) {
-    MOBILE_MQ.addListener(syncResponsiveToolbars);
+    MOBILE_MQ.addListener(handleViewportModeChange);
   }
 
   function getQuestionsBySourceKey(key) {
@@ -1382,6 +1496,7 @@
     document.querySelectorAll("#fcModeToggle .seg-btn").forEach(b => {
       b.classList.toggle("active", b.dataset.fcmode === fcFrontMode);
     });
+    syncGlassSlider($("fcModeToggle"), { instant: skipSave });
     $("fcHideOptsLabel").style.display = fcFrontMode === "text" ? "inline-flex" : "none";
     $("btnFcSwitchMode").innerHTML = fcFrontMode === "image"
       ? `${uiIcon("copy")}<span>Chữ</span>`
@@ -2665,6 +2780,7 @@
   const initialRoute = urlRoute || (savedRoute && savedRoute !== "home" ? savedRoute : "");
   applyRoute(initialRoute);
   syncResponsiveToolbars();
+  syncAllGlassSliders({ instant: true });
   syncHash(false);
   window.scrollTo(0, 0);
 })();
