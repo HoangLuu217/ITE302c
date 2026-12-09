@@ -2,6 +2,33 @@
 <html lang="vi" data-theme="light">
 <head>
   <meta charset="UTF-8" />
+  <script>
+    (function () {
+      if (window.location.protocol === "file:") {
+        window.__APP_BASE__ = "";
+        return;
+      }
+      var path = window.location.pathname;
+      var base = "/";
+      if (/\.github\.io$/i.test(window.location.hostname)) {
+        var first = path.split("/").filter(Boolean)[0];
+        base = first ? "/" + first + "/" : "/";
+      }
+      window.__APP_BASE__ = base;
+      var baseEl = document.createElement("base");
+      baseEl.href = base;
+      document.head.appendChild(baseEl);
+
+      var params = new URLSearchParams(window.location.search);
+      var redir = params.get("__r");
+      if (redir !== null) {
+        var clean = redir.replace(/^\/+/, "");
+        try {
+          window.history.replaceState(null, "", base + clean);
+        } catch (e) {}
+      }
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ITE302c</title>
   <meta name="application-name" content="ITE302c" />

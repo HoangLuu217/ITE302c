@@ -209,52 +209,90 @@
     };
   }
 
-  function buildCurrentHash() {
+  const IS_FILE_PROTO = window.location.protocol === "file:";
+  const APP_BASE = typeof window.__APP_BASE__ === "string"
+    ? window.__APP_BASE__
+    : (IS_FILE_PROTO ? "" : "/");
+
+  function getCurrentRouteString() {
+    if (window.location.hash && window.location.hash.startsWith("#/")) {
+      return window.location.hash.replace(/^#\/?/, "");
+    }
+    if (IS_FILE_PROTO) {
+      const p = new URLSearchParams(window.location.search);
+      const v = p.get("v") || "";
+      p.delete("v");
+      const qs = p.toString();
+      return v ? `${v}${qs ? "?" + qs : ""}` : "";
+    }
+    let sub = window.location.pathname;
+    if (APP_BASE && sub.startsWith(APP_BASE)) sub = sub.slice(APP_BASE.length);
+    sub = sub.replace(/^\/+|\/+$/g, "");
+    if (sub === "index.html") sub = "";
+    const search = window.location.search || "";
+    return sub || search ? `${sub}${search}` : "";
+  }
+
+  function buildCurrentRoute() {
     const v = activeViewName();
     if (v === "quiz" && session && !session.finished) {
-      const slug = encodeURIComponent(session.examSlug || "custom");
-      return `#/quiz/${session.mode}/${slug}?q=${session.index + 1}`;
+      const p = new URLSearchParams();
+      p.set("mode", session.mode);
+      if (session.examSlug) p.set("slug", session.examSlug);
+      p.set("q", String(session.index + 1));
+      return `quiz?${p.toString()}`;
     }
     if (v === "flashcard" && fc) {
+      const p = new URLSearchParams();
+      if (fc.sourceKey && fc.sourceKey !== "all") p.set("src", fc.sourceKey);
       const cardId = fc.queue[fc.idx]?.id || "";
-      return `#/flashcard/${encodeURIComponent(fc.sourceKey)}${cardId ? `?card=${encodeURIComponent(cardId)}` : ""}`;
+      if (cardId) p.set("card", cardId);
+      const qs = p.toString();
+      return `flashcard${qs ? "?" + qs : ""}`;
     }
     if (v === "learn" && learn) {
+      const p = new URLSearchParams();
+      if (learn.sourceKey && learn.sourceKey !== "all") p.set("src", learn.sourceKey);
+      if (learn.roundNum > 1) p.set("round", String(learn.roundNum));
       const qId = learn.queue.length ? learn.roundItems[learn.queue[0]]?.q?.id || "" : "";
-      return `#/learn/${encodeURIComponent(learn.sourceKey || "all")}?round=${learn.roundNum}${qId ? `&q=${encodeURIComponent(qId)}` : ""}`;
+      if (qId) p.set("q", qId);
+      const qs = p.toString();
+      return `learn${qs ? "?" + qs : ""}`;
     }
     if (v === "bank") {
-      const params = new URLSearchParams();
-      if (bankState.page > 1) params.set("p", String(bankState.page));
-      if (bankState.topic !== "all") params.set("topic", bankState.topic);
-      if (bankState.choose !== "all") params.set("ch", bankState.choose);
-      if (bankState.search.trim()) params.set("q", bankState.search.trim());
-      const qs = params.toString();
-      return `#/bank${qs ? "?" + qs : ""}`;
+      const p = new URLSearchParams();
+      if (bankState.page > 1) p.set("p", String(bankState.page));
+      if (bankState.topic !== "all") p.set("topic", bankState.topic);
+      if (bankState.choose !== "all") p.set("ch", bankState.choose);
+      if (bankState.search.trim()) p.set("q", bankState.search.trim());
+      const qs = p.toString();
+      return `bank${qs ? "?" + qs : ""}`;
     }
-    if (v === "history") return "#/history";
-    if (v === "result") return "#/result";
-    return "#/home";
+    if (v === "history") return "history";
+    if (v === "result") return "result";
+    return "";
   }
 
   function syncHash(push = false) {
     if (isApplyingRoute) return;
-    const h = buildCurrentHash();
-    if (window.location.hash !== h) {
-      try {
-        if (push) window.location.hash = h;
-        else history.replaceState(null, "", h);
-      } catch (e) {
-        window.location.hash = h;
+    const rel = buildCurrentRoute();
+    if (!IS_FILE_PROTO) {
+      const targetUrl = APP_BASE + rel;
+      const currentUrl = window.location.pathname + window.location.search + window.location.hash;
+      if (currentUrl !== targetUrl) {
+        try {
+          if (push) history.pushState(null, "", targetUrl);
+          else history.replaceState(null, "", targetUrl);
+        } catch (e) {}
       }
     }
-    saveSessions(h);
+    saveSessions(rel);
   }
 
-  function saveSessions(explicitHash) {
+  function saveSessions(explicitRoute) {
     try {
       const payload = {
-        lastRoute: explicitHash || buildCurrentHash(),
+        lastRoute: typeof explicitRoute === "string" ? explicitRoute : buildCurrentRoute(),
         fcFrontMode,
         fcHideOpts: $("fcHideOpts").checked,
         quiz: serializeQuiz(),
@@ -2090,19 +2128,21 @@
     }).join("");
   }
 
-  // ==================== HASH ROUTER ====================
-  function applyHashRoute(rawHash) {
+  // ==================== CLEAN HISTORY API ROUTER ====================
+  function applyRoute(rawRoute) {
     isApplyingRoute = true;
     try {
-      const h = (rawHash || "").replace(/^#\/?/, "");
-      const [pathPart, queryPart] = h.split("?");
-      const segs = (pathPart || "home").split("/").filter(Boolean);
+      const cleaned = (rawRoute || "").replace(/^#?\/?/, "");
+      const [pathPart, queryPart] = cleaned.split("?");
+      const segs = (pathPart || "").split("/").filter(Boolean);
       const params = new URLSearchParams(queryPart || "");
       const route = segs[0] || "home";
 
       if (route === "quiz") {
-        const mode = segs[1] === "exam" ? "exam" : "practice";
-        const slug = segs[2] ? decodeURIComponent(segs[2]) : null;
+        const modeRaw = params.get("mode") || segs[1];
+        const mode = modeRaw === "exam" ? "exam" : "practice";
+        const slugRaw = params.get("slug") || (segs[2] ? decodeURIComponent(segs[2]) : null);
+        const slug = slugRaw || "custom";
         const qNum = Math.max(1, Number(params.get("q")) || 1);
 
         // Reuse saved active session if it matches route (or custom)
@@ -2122,7 +2162,7 @@
             startSession({ title: `Chuyên đề: ${TOPIC_VI[t] || t}`, mode, examSlug: slug, questions: qs, startIndex: qNum - 1 });
             return;
           }
-        } else if (slug) {
+        } else if (slug && slug !== "custom") {
           const ex = DATA.exams.find(e => e.slug === slug);
           if (ex) {
             const qs = DATA.exam_questions.filter(q => q.exam_slug === slug);
@@ -2136,7 +2176,7 @@
       }
 
       if (route === "flashcard") {
-        const srcKey = segs[1] ? decodeURIComponent(segs[1]) : (fc?.sourceKey || "all");
+        const srcKey = params.get("src") || (segs[1] ? decodeURIComponent(segs[1]) : (fc?.sourceKey || "all"));
         const cardId = params.get("card");
         if (fc && fc.sourceKey === srcKey && fc.allCards.length) {
           if (cardId) {
@@ -2155,7 +2195,7 @@
       }
 
       if (route === "learn") {
-        const srcKey = segs[1] ? decodeURIComponent(segs[1]) : (learn?.sourceKey || "all");
+        const srcKey = params.get("src") || (segs[1] ? decodeURIComponent(segs[1]) : (learn?.sourceKey || "all"));
         if (learn && (learn.sourceKey === srcKey || srcKey === "custom")) {
           if ($("learnSourceSelect").querySelector(`option[value="${CSS.escape(learn.sourceKey)}"]`)) {
             $("learnSourceSelect").value = learn.sourceKey;
@@ -2196,8 +2236,14 @@
     }
   }
 
+  window.addEventListener("popstate", () => {
+    if (!isApplyingRoute) applyRoute(getCurrentRouteString());
+  });
   window.addEventListener("hashchange", () => {
-    if (!isApplyingRoute) applyHashRoute(window.location.hash);
+    if (!isApplyingRoute && window.location.hash.startsWith("#/")) {
+      applyRoute(getCurrentRouteString());
+      syncHash(false);
+    }
   });
 
   // ==================== IMAGE LIGHTBOX MODAL ====================
@@ -2606,8 +2652,10 @@
   }
   setFcFrontMode(fcFrontMode, { skipSave: true });
 
-  const initialHash = window.location.hash || saved?.lastRoute || "#/home";
-  applyHashRoute(initialHash);
+  const urlRoute = getCurrentRouteString();
+  const savedRoute = (saved?.lastRoute || "").replace(/^#?\/?/, "");
+  const initialRoute = urlRoute || (savedRoute && savedRoute !== "home" ? savedRoute : "");
+  applyRoute(initialRoute);
   syncResponsiveToolbars();
   syncHash(false);
   window.scrollTo(0, 0);

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>ITE302c</title>
+  <script>
+    (function () {
+      var loc = window.location;
+      var isGhPages = /\.github\.io$/i.test(loc.hostname);
+      var segs = loc.pathname.split("/").filter(Boolean);
+      var base = isGhPages && segs.length > 0 ? "/" + segs[0] + "/" : "/";
+      var subPath = loc.pathname.startsWith(base)
+        ? loc.pathname.slice(base.length)
+        : segs.join("/");
+      if (!subPath && !loc.search) {
+        loc.replace(base);
+        return;
+      }
+      var target = subPath + loc.search;
+      loc.replace(loc.origin + base + "?__r=" + encodeURIComponent(target));
+    })();
+  </script>
+</head>
+<body></body>
+</html>
