@@ -131,6 +131,7 @@ mark {
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
+  padding-top: env(safe-area-inset-top, 0px);
 }
 .topbar-inner {
   max-width: 1280px;
@@ -1683,7 +1684,7 @@ mark {
   align-items: center;
   justify-content: space-between;
   gap: 0.65rem;
-  padding: 0.72rem 0.9rem;
+  padding: calc(0.72rem + env(safe-area-inset-top, 0px)) 0.9rem 0.72rem;
   border-bottom: 1px solid var(--border);
   background: var(--bg-elev);
   flex-shrink: 0;

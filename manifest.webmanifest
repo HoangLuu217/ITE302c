@@ -1,0 +1,24 @@
+{
+  "name": "ITE302c",
+  "short_name": "ITE302c",
+  "description": "Luyện thi ITE302c FPT — 16 đề, 404 câu, Flashcard 3D & Learn thông minh",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e7edf5",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
