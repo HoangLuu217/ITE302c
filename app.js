@@ -413,7 +413,7 @@
     else if (session && session.mode === "exam" && !session.finished && session.timeLeftSec > 0) startExamTimer();
 
     Object.entries(views).forEach(([k, el]) => el.classList.toggle("active", k === name));
-    document.querySelectorAll(".nav-tab, .drawer-nav-item").forEach(btn => {
+    document.querySelectorAll(".nav-tab, .drawer-nav-item, .dock-tab").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.view === name);
     });
 
@@ -2282,12 +2282,15 @@
   $("btnCloseDrawer").addEventListener("click", closeMobileDrawer);
   $("btnDrawerDone").addEventListener("click", closeMobileDrawer);
   $("drawerBackdrop").addEventListener("click", closeMobileDrawer);
-  document.querySelectorAll(".drawer-nav-item").forEach(btn => {
+  document.querySelectorAll(".drawer-nav-item, .dock-tab").forEach(btn => {
     btn.addEventListener("click", () => {
       closeMobileDrawer();
       showView(btn.dataset.view);
     });
   });
+  if ($("btnDockOptions")) {
+    $("btnDockOptions").addEventListener("click", () => openMobileDrawer(true));
+  }
   document.querySelectorAll(".drawer-quick-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       closeMobileDrawer();

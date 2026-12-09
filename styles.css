@@ -11,7 +11,12 @@ html[data-theme="dark"] {
   --glass-bg-elev: rgba(255, 255, 255, 0.092);
   --glass-bg-hover: rgba(255, 255, 255, 0.14);
   --glass-solid: rgba(14, 14, 16, 0.90);
-  --glass-bar: rgba(10, 10, 12, 0.66);
+  --glass-bar: rgba(18, 18, 22, 0.62);
+  --glass-dock-bg: linear-gradient(180deg, rgba(36, 36, 42, 0.68) 0%, rgba(16, 16, 20, 0.78) 100%);
+  --glass-dock-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.32),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.06),
+    0 14px 36px rgba(0, 0, 0, 0.72);
 
   --border: rgba(255, 255, 255, 0.16);
   --border-subtle: rgba(255, 255, 255, 0.09);
@@ -41,52 +46,58 @@ html[data-theme="dark"] {
   --mark-bg: rgba(255, 255, 255, 0.22);
   --mark-text: #ffffff;
 
-  --radius: 18px;
-  --radius-sm: 12px;
-  --blur: blur(28px) saturate(170%);
+  --radius: 22px;
+  --radius-sm: 14px;
+  --blur: blur(30px) saturate(175%);
 }
 
 html[data-theme="light"] {
   color-scheme: light;
-  --bg: #eceff4;
-  --glass-bg: rgba(255, 255, 255, 0.54);
-  --glass-bg-elev: rgba(255, 255, 255, 0.72);
-  --glass-bg-hover: rgba(255, 255, 255, 0.88);
-  --glass-solid: rgba(255, 255, 255, 0.90);
-  --glass-bar: rgba(255, 255, 255, 0.62);
+  --bg: #e4ecf5;
+  --glass-bg: rgba(255, 255, 255, 0.50);
+  --glass-bg-elev: rgba(255, 255, 255, 0.68);
+  --glass-bg-hover: rgba(255, 255, 255, 0.86);
+  --glass-solid: rgba(246, 250, 255, 0.90);
+  --glass-bar: linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(235, 243, 252, 0.52) 100%);
+  --glass-dock-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(228, 238, 250, 0.54) 100%);
+  --glass-dock-shadow:
+    inset 0 2px 1.5px rgba(255, 255, 255, 0.98),
+    inset 0 -1.5px 2px rgba(30, 58, 95, 0.08),
+    0 0 0 1px rgba(30, 58, 95, 0.08),
+    0 14px 36px rgba(30, 58, 95, 0.14);
 
-  --border: rgba(255, 255, 255, 0.82);
-  --border-subtle: rgba(15, 23, 42, 0.08);
-  --border-strong: rgba(15, 23, 42, 0.22);
+  --border: rgba(255, 255, 255, 0.84);
+  --border-subtle: rgba(30, 58, 95, 0.09);
+  --border-strong: rgba(30, 58, 95, 0.22);
 
   --text: #000000;
   --text-muted: rgba(0, 0, 0, 0.58);
   --text-soft: rgba(0, 0, 0, 0.40);
 
   /* True Liquid Glass Elevated Pill (Light Mode: Crystal Glass + Pure Black Text, ZERO solid black!) */
-  --glass-pill-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(226, 232, 242, 0.64) 100%);
-  --glass-pill-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.99) 0%, rgba(214, 223, 237, 0.80) 100%);
-  --glass-pill-border: rgba(255, 255, 255, 0.96);
+  --glass-pill-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(224, 235, 248, 0.68) 100%);
+  --glass-pill-hover: linear-gradient(180deg, rgba(255, 255, 255, 1) 0%, rgba(212, 227, 245, 0.84) 100%);
+  --glass-pill-border: rgba(255, 255, 255, 0.98);
   --glass-pill-shadow:
     inset 0 2px 1.5px rgba(255, 255, 255, 1),
-    inset 0 -2px 3px rgba(15, 23, 42, 0.09),
-    0 0 0 1px rgba(0, 0, 0, 0.10),
-    0 6px 18px rgba(15, 23, 42, 0.11);
+    inset 0 -2px 3px rgba(30, 58, 95, 0.09),
+    0 0 0 1px rgba(30, 58, 95, 0.10),
+    0 6px 18px rgba(30, 58, 95, 0.12);
   --glass-pill-fg: #000000;
   --accent-soft: rgba(255, 255, 255, 0.78);
 
-  --glass-specular: inset 0 1.5px 0 rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(15, 23, 42, 0.06);
-  --glass-specular-sm: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(15, 23, 42, 0.06);
-  --shadow-sm: 0 4px 16px rgba(15, 23, 42, 0.055);
-  --shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
-  --shadow-lg: 0 28px 70px rgba(15, 23, 42, 0.16);
+  --glass-specular: inset 0 1.5px 0 rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(30, 58, 95, 0.06), 0 0 0 1px rgba(30, 58, 95, 0.06);
+  --glass-specular-sm: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(30, 58, 95, 0.06);
+  --shadow-sm: 0 6px 20px rgba(30, 58, 95, 0.06);
+  --shadow: 0 16px 40px rgba(30, 58, 95, 0.09);
+  --shadow-lg: 0 28px 70px rgba(30, 58, 95, 0.16);
 
   --mark-bg: rgba(0, 0, 0, 0.12);
   --mark-text: #000000;
 
-  --radius: 18px;
-  --radius-sm: 12px;
-  --blur: blur(28px) saturate(190%);
+  --radius: 22px;
+  --radius-sm: 14px;
+  --blur: blur(30px) saturate(195%);
 }
 
 * { box-sizing: border-box; }
@@ -109,12 +120,12 @@ html, body {
   -webkit-text-size-adjust: 100%;
 }
 
-/* Liquid Glass Ambient Light Field (Subtle pearl-glass refraction on Light, OLED Black shimmer on Dark) */
+/* Liquid Glass Layered Scenery Backdrop (Calm cool blue-gray mist on Light, OLED Black shimmer on Dark) */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: -2;
   pointer-events: none;
   background:
     radial-gradient(ellipse 68% 48% at 14% -6%, rgba(255, 255, 255, 0.13) 0%, transparent 64%),
@@ -123,9 +134,23 @@ body::before {
 }
 html[data-theme="light"] body::before {
   background:
-    radial-gradient(ellipse 62% 50% at 12% 0%, rgba(165, 196, 238, 0.34) 0%, transparent 60%),
-    radial-gradient(ellipse 56% 48% at 90% 18%, rgba(202, 186, 238, 0.26) 0%, transparent 58%),
-    radial-gradient(ellipse 60% 48% at 48% 96%, rgba(166, 218, 226, 0.24) 0%, transparent 62%);
+    radial-gradient(ellipse 75% 55% at 15% -5%, rgba(150, 192, 238, 0.55) 0%, transparent 62%),
+    radial-gradient(ellipse 65% 50% at 88% 15%, rgba(182, 206, 236, 0.48) 0%, transparent 60%),
+    radial-gradient(ellipse 70% 52% at 50% 62%, rgba(212, 226, 244, 0.52) 0%, transparent 66%),
+    linear-gradient(180deg, #dde8f6 0%, #eaf1f8 46%, #d9e5f3 100%);
+}
+html[data-theme="light"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.72;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g1' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%2399b9df' stop-opacity='0.48'/%3E%3Cstop offset='100%25' stop-color='%23dbe7f5' stop-opacity='0.05'/%3E%3C/linearGradient%3E%3ClinearGradient id='g2' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2389aed9' stop-opacity='0.42'/%3E%3Cstop offset='100%25' stop-color='%23c4d6ec' stop-opacity='0.12'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0,490 C280,380 540,560 880,450 C1140,365 1300,430 1440,395 L1440,900 L0,900 Z' fill='url(%23g1)'/%3E%3Cpath d='M0,640 C320,560 660,720 1020,610 C1230,545 1360,600 1440,580 L1440,900 L0,900 Z' fill='url(%23g2)'/%3E%3C/svg%3E");
+  background-size: cover;
+  background-position: bottom center;
+  filter: blur(26px);
+  transform: scale(1.06);
 }
 
 body.drawer-open {
@@ -158,22 +183,26 @@ mark {
 .ui-ic-md { width: 21px; height: 21px; }
 .ui-ic-lg { width: 26px; height: 26px; }
 
-/* ==================== FLOATING LIQUID GLASS TOPBAR ==================== */
+/* ==================== FLOATING LIQUID GLASS CAPSULE TOPBAR ==================== */
 .topbar {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: var(--glass-bar);
-  backdrop-filter: var(--blur);
-  -webkit-backdrop-filter: var(--blur);
-  border-bottom: 1px solid var(--border);
-  box-shadow: var(--glass-specular-sm), var(--shadow-sm);
-  padding-top: env(safe-area-inset-top, 0px);
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 4px;
+  background: transparent;
+  pointer-events: none;
 }
 .topbar-inner {
-  max-width: 1200px;
+  pointer-events: auto;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 0.62rem 1.25rem;
+  padding: 0.48rem 0.9rem;
+  border-radius: 999px;
+  background: var(--glass-bar);
+  backdrop-filter: blur(34px) saturate(200%);
+  -webkit-backdrop-filter: blur(34px) saturate(200%);
+  border: 1px solid var(--border);
+  box-shadow: var(--glass-dock-shadow);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1747,6 +1776,83 @@ mark {
 .slim-caret { flex-shrink: 0; color: var(--text-muted); font-size: 0.82rem; }
 .slim-quick-btn { flex-shrink: 0; min-height: 36px; padding: 0.38rem 0.72rem; font-size: 0.78rem; white-space: nowrap; }
 
+/* =========================================================
+   MOBILE FLOATING LIQUID GLASS TAB DOCK (iOS 26 Style)
+   ========================================================= */
+.liquid-dock-wrap {
+  display: none;
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 50;
+  max-width: 440px;
+  margin: 0 auto;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.liquid-dock-pill {
+  pointer-events: auto;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: center;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 999px;
+  background: var(--glass-dock-bg);
+  backdrop-filter: blur(36px) saturate(210%);
+  -webkit-backdrop-filter: blur(36px) saturate(210%);
+  border: 1px solid var(--border);
+  box-shadow: var(--glass-dock-shadow);
+}
+.dock-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 2px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+.dock-tab:active { transform: scale(0.94); }
+.dock-tab .ui-ic { width: 19px; height: 19px; }
+.dock-tab.active {
+  background: var(--glass-pill-bg);
+  border-color: var(--glass-pill-border);
+  box-shadow: var(--glass-pill-shadow);
+  color: var(--glass-pill-fg);
+}
+.liquid-dock-orb {
+  pointer-events: auto;
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--glass-dock-bg);
+  backdrop-filter: blur(36px) saturate(210%);
+  -webkit-backdrop-filter: blur(36px) saturate(210%);
+  box-shadow: var(--glass-dock-shadow);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.16s ease;
+}
+.liquid-dock-orb:active { transform: scale(0.93); }
+
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 1060px) {
   .hero-card { grid-template-columns: 1fr; }
@@ -1762,19 +1868,22 @@ mark {
 }
 
 @media (max-width: 960px) {
-  .topbar-inner { padding: 0.52rem 0.75rem; gap: 0.5rem; }
+  .topbar { padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 2px; }
+  .topbar-inner { padding: 0.42rem 0.65rem; gap: 0.5rem; }
   .icon-btn.mobile-menu-btn { display: grid; }
   .nav-tabs { display: none; }
   .mobile-only-inline,
   .btn.mobile-only-inline,
   .btn-eos.mobile-only-inline { display: inline-flex; }
   .mobile-slim-bar { display: flex; }
+  .liquid-dock-wrap { display: flex; }
+  .copy-toast { bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px)); }
 
   .cmd-trigger-btn .cmd-label,
   .cmd-trigger-btn .kbd { display: none; }
   .cmd-trigger-btn { width: 36px; height: 36px; padding: 0; justify-content: center; }
 
-  .container { padding: 0.85rem 0.75rem 2.5rem; }
+  .container { padding: 0.85rem 0.75rem 6.2rem; }
   .bank-search-row { min-width: 0; width: 100%; }
   .bank-filter-host, .eos-palette-host { display: none; }
 }
@@ -1785,7 +1894,7 @@ mark {
 
   .brand-logo-fpt svg { width: 58px; height: 22px; }
   .brand-title { font-size: 0.94rem; }
-  .container { padding: 0.7rem 0.65rem 2.2rem; }
+  .container { padding: 0.7rem 0.65rem 6.4rem; }
 
   .resume-strip { padding: 0.65rem 0.75rem; gap: 0.5rem; }
   .resume-chip { width: 100%; justify-content: space-between; font-size: 0.78rem; padding: 0.42rem 0.68rem; }
