@@ -70,6 +70,15 @@
   let bankState = { page: 1, perPage: 25, revealed: {}, search: "", topic: "all", choose: "all", hideAnswers: false };
   let cmdState = { open: false, unlockedInExam: false, results: [], selectedIdx: 0 };
   let isApplyingRoute = false;
+  let mobileDrawerOpen = false;
+  const MOBILE_MQ = window.matchMedia("(max-width: 960px)");
+  const MOBILE_CONTEXT_MAP = {
+    home:      { elId: "homeOptionsBar",  hostId: "homeOptionsHost",  title: "⚙️ Tùy chọn làm đề EOS" },
+    flashcard: { elId: "fcToolbar",       hostId: "fcToolbarHost",    title: "🃏 Chọn bộ & Tùy chọn Flashcard" },
+    learn:     { elId: "learnToolbar",    hostId: "learnToolbarHost", title: "🧠 Chọn bộ & Chặng Learn" },
+    bank:      { elId: "bankFilterGroup", hostId: "bankFilterHost",   title: "🔍 Bộ lọc Tra cứu (404)" },
+    quiz:      { elId: "eosPaletteBox",   hostId: "eosPaletteHost",   title: "📋 Bảng câu hỏi EOS" },
+  };
 
   // ==================== SESSION PERSISTENCE (F5-PROOF) ====================
   function serializeQuiz() {
@@ -363,7 +372,7 @@
     else if (session && session.mode === "exam" && !session.finished && session.timeLeftSec > 0) startExamTimer();
 
     Object.entries(views).forEach(([k, el]) => el.classList.toggle("active", k === name));
-    document.querySelectorAll(".nav-tab").forEach(btn => {
+    document.querySelectorAll(".nav-tab, .drawer-nav-item").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.view === name);
     });
 
@@ -379,8 +388,130 @@
       else renderLearnQuestion({ skipSync: true });
     }
 
+    syncResponsiveToolbars();
     syncHash(pushHash);
     window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  // ==================== MOBILE COLLAPSIBLE VERTICAL SIDEBAR ====================
+  function isMobileLayout() {
+    return MOBILE_MQ.matches;
+  }
+
+  function openMobileDrawer(scrollTop = true) {
+    if (!isMobileLayout()) return;
+    syncResponsiveToolbars();
+    mobileDrawerOpen = true;
+    $("mobileDrawer").classList.add("open");
+    $("mobileDrawer").setAttribute("aria-hidden", "false");
+    $("drawerBackdrop").classList.add("open");
+    $("drawerBackdrop").setAttribute("aria-hidden", "false");
+    $("btnMobileMenu").setAttribute("aria-expanded", "true");
+    document.body.classList.add("drawer-open");
+    if (scrollTop) $("mobileDrawerBody").scrollTop = 0;
+  }
+
+  function closeMobileDrawer() {
+    if (!mobileDrawerOpen) return;
+    mobileDrawerOpen = false;
+    $("mobileDrawer").classList.remove("open");
+    $("mobileDrawer").setAttribute("aria-hidden", "true");
+    $("drawerBackdrop").classList.remove("open");
+    $("drawerBackdrop").setAttribute("aria-hidden", "true");
+    $("btnMobileMenu").setAttribute("aria-expanded", "false");
+    document.body.classList.remove("drawer-open");
+  }
+
+  function toggleMobileDrawer() {
+    if (mobileDrawerOpen) closeMobileDrawer();
+    else openMobileDrawer(true);
+  }
+
+  function updateMobileSlimBars() {
+    // Home EOS options summary
+    const hLbl = $("homeMobileOptLabel");
+    if (hLbl) {
+      const tags = [];
+      if ($("optShuffleQ")?.checked) tags.push("Xáo câu");
+      if ($("optShuffleOpt")?.checked) tags.push("Xáo A/B/C/D");
+      hLbl.textContent = tags.length
+        ? `Tùy chọn EOS: ${tags.join(" · ")}`
+        : "Tùy chọn đề EOS & Luyện 404 câu";
+    }
+
+    // Flashcard slim bar
+    const fcSel = $("fcSourceSelect");
+    const fcLbl = $("fcMobileDeckLabel");
+    if (fcSel && fcLbl) {
+      const txt = fcSel.options[fcSel.selectedIndex]?.text || "Toàn bộ 404 câu duy nhất";
+      fcLbl.textContent = txt;
+    }
+    const fcQuick = $("btnFcMobileQuickMode");
+    if (fcQuick) {
+      fcQuick.textContent = fcFrontMode === "image" ? "📝 Chữ" : "🖼️ Ảnh";
+    }
+
+    // Learn slim bar
+    const lSel = $("learnSourceSelect");
+    const lChunk = $("learnChunkSelect");
+    const lLbl = $("learnMobileDeckLabel");
+    if (lSel && lLbl) {
+      const deckTxt = lSel.options[lSel.selectedIndex]?.text || "Toàn bộ 404 câu";
+      const chunkTxt = lChunk?.options[lChunk.selectedIndex]?.text || "20 câu/chặng";
+      lLbl.textContent = `${deckTxt} · ${chunkTxt}`;
+    }
+
+    // Bank filter badge
+    const badge = $("bankFilterBadge");
+    if (badge) {
+      let cnt = 0;
+      if ($("bankTopic")?.value && $("bankTopic").value !== "all") cnt++;
+      if ($("bankChoose")?.value && $("bankChoose").value !== "all") cnt++;
+      if ($("bankHideAnswers")?.checked) cnt++;
+      badge.textContent = String(cnt);
+      badge.style.display = cnt > 0 ? "inline-grid" : "none";
+    }
+
+    // EOS mobile palette counter
+    const eosCnt = $("eosMobileQCounter");
+    if (eosCnt && session) {
+      eosCnt.textContent = `${session.index + 1}/${session.questions.length}`;
+    }
+  }
+
+  function syncResponsiveToolbars() {
+    const mobile = isMobileLayout();
+    const curView = activeViewName();
+    const activeCfg = mobile ? MOBILE_CONTEXT_MAP[curView] : null;
+    const slot = $("drawerContextSlot");
+    const section = $("drawerContextSection");
+
+    Object.values(MOBILE_CONTEXT_MAP).forEach(cfg => {
+      const el = $(cfg.elId);
+      const host = $(cfg.hostId);
+      if (!el || !host) return;
+      if (activeCfg && cfg.elId === activeCfg.elId) {
+        if (el.parentElement !== slot) slot.appendChild(el);
+      } else {
+        if (el.parentElement !== host) host.appendChild(el);
+      }
+    });
+
+    if (activeCfg) {
+      $("drawerContextTitle").textContent = activeCfg.title;
+      section.style.display = "flex";
+    } else {
+      section.style.display = "none";
+    }
+
+    if (!mobile && mobileDrawerOpen) closeMobileDrawer();
+    updateMobileSlimBars();
+  }
+
+  if (MOBILE_MQ.addEventListener) {
+    MOBILE_MQ.addEventListener("change", syncResponsiveToolbars);
+  } else if (MOBILE_MQ.addListener) {
+    MOBILE_MQ.addListener(syncResponsiveToolbars);
   }
 
   function getQuestionsBySourceKey(key) {
@@ -426,10 +557,15 @@
   }
 
   // ==================== THEME ====================
+  function syncThemeButtons(theme) {
+    $("btnTheme").textContent = theme === "dark" ? "☀️" : "🌙";
+    const dBtn = $("btnDrawerTheme");
+    if (dBtn) dBtn.textContent = theme === "dark" ? "☀️ Sáng" : "🌙 Tối";
+  }
   function initTheme() {
     const saved = localStorage.getItem(THEME_KEY) || "light";
     document.documentElement.setAttribute("data-theme", saved);
-    $("btnTheme").textContent = saved === "dark" ? "☀️" : "🌙";
+    syncThemeButtons(saved);
   }
   $("btnTheme").addEventListener("click", () => {
     const html = document.documentElement;
@@ -438,7 +574,7 @@
     html.classList.add("theme-switching");
     html.setAttribute("data-theme", next);
     localStorage.setItem(THEME_KEY, next);
-    $("btnTheme").textContent = next === "dark" ? "☀️" : "🌙";
+    syncThemeButtons(next);
     requestAnimationFrame(() => requestAnimationFrame(() => html.classList.remove("theme-switching")));
   });
 
@@ -922,6 +1058,7 @@
     $("btnNextQ").textContent = idx === total - 1 ? "Finish ✓" : "Next ▶";
 
     renderPalette();
+    updateMobileSlimBars();
     if (!skipSync) syncHash(false);
   }
 
@@ -989,6 +1126,7 @@
       btn.addEventListener("click", () => {
         session.index = Number(btn.dataset.idx);
         renderCurrentQuestion();
+        closeMobileDrawer();
       });
     });
   }
@@ -1207,6 +1345,7 @@
     });
     $("fcHideOptsLabel").style.display = fcFrontMode === "text" ? "inline-flex" : "none";
     $("btnFcSwitchMode").textContent = fcFrontMode === "image" ? "📝 Đổi sang Chữ" : "🖼️ Đổi sang Ảnh";
+    updateMobileSlimBars();
     if (fc) renderFlashcard({ skipSync: skipSave });
     else if (!skipSave) saveSessions();
   }
@@ -1334,6 +1473,7 @@
       ? `<strong>Đề có câu này:</strong> ${uInfo.exams.map(escHtml).join(" · ")}`
       : "";
 
+    updateMobileSlimBars();
     if (!skipSync) syncHash(false);
   }
 
@@ -1456,6 +1596,7 @@
 
   function renderLearnQuestion({ skipSync = false } = {}) {
     updateLearnMasteryBar();
+    updateMobileSlimBars();
     if (!learn || !learn.roundItems.length) return;
 
     if (learn.queue.length === 0) {
@@ -1921,6 +2062,7 @@
       b.addEventListener("click", () => openImageModal(b.dataset.img, b.dataset.imgtitle));
     });
 
+    updateMobileSlimBars();
     if (!skipSync) syncHash(false);
   }
 
@@ -2073,10 +2215,70 @@
 
   // ==================== WIRE ALL EVENTS ====================
   // Navigating away preserves active session automatically (no data loss!)
-  $("btnHomeLogo").addEventListener("click", () => showView("home"));
+  $("btnHomeLogo").addEventListener("click", () => { closeMobileDrawer(); showView("home"); });
   document.querySelectorAll(".nav-tab").forEach(btn => {
     btn.addEventListener("click", () => showView(btn.dataset.view));
   });
+
+  // Mobile Vertical Sidebar (Drawer) Triggers & Controls
+  $("btnMobileMenu").addEventListener("click", toggleMobileDrawer);
+  $("btnCloseDrawer").addEventListener("click", closeMobileDrawer);
+  $("btnDrawerDone").addEventListener("click", closeMobileDrawer);
+  $("drawerBackdrop").addEventListener("click", closeMobileDrawer);
+  document.querySelectorAll(".drawer-nav-item").forEach(btn => {
+    btn.addEventListener("click", () => {
+      closeMobileDrawer();
+      showView(btn.dataset.view);
+    });
+  });
+  document.querySelectorAll(".drawer-quick-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      closeMobileDrawer();
+      const act = btn.dataset.quick;
+      if (act === "mock") launchRandomMock();
+      else if (act === "hot") $("btnHotQuestions").click();
+      else if (act === "mistakes") $("btnMistakes").click();
+      else if (act === "bookmarks") $("btnBookmarks").click();
+    });
+  });
+  $("btnDrawerCmd").addEventListener("click", () => { closeMobileDrawer(); openCmdPalette(); });
+  $("btnDrawerTheme").addEventListener("click", () => $("btnTheme").click());
+
+  // Slim contextual bar triggers on mobile
+  $("btnHomeOpenDrawer").addEventListener("click", () => openMobileDrawer(true));
+  $("btnFcOpenDrawer").addEventListener("click", () => openMobileDrawer(true));
+  $("btnFcMobileQuickMode").addEventListener("click", () => setFcFrontMode(fcFrontMode === "image" ? "text" : "image"));
+  $("btnLearnOpenDrawer").addEventListener("click", () => openMobileDrawer(true));
+  $("btnBankOpenFilter").addEventListener("click", () => openMobileDrawer(true));
+  $("btnEosMobilePalette").addEventListener("click", () => openMobileDrawer(true));
+
+  $("optShuffleQ").addEventListener("change", updateMobileSlimBars);
+  $("optShuffleOpt").addEventListener("change", updateMobileSlimBars);
+
+  // Subtle touch swipe gesture: swipe right from left edge to open, swipe left on drawer to close
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchTracking = false;
+  document.addEventListener("touchstart", (e) => {
+    if (!isMobileLayout() || e.touches.length !== 1) { touchTracking = false; return; }
+    const t = e.touches[0];
+    touchStartX = t.clientX;
+    touchStartY = t.clientY;
+    touchTracking = mobileDrawerOpen || touchStartX <= 26;
+  }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    if (!touchTracking || !e.changedTouches.length) return;
+    touchTracking = false;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStartX;
+    const dy = t.clientY - touchStartY;
+    if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    if (!mobileDrawerOpen && dx > 55 && $("imageModal").style.display !== "flex" && !cmdState.open && $("finishModal").style.display !== "flex") {
+      openMobileDrawer(true);
+    } else if (mobileDrawerOpen && dx < -55) {
+      closeMobileDrawer();
+    }
+  }, { passive: true });
 
   function launchRandomMock() {
     const sample60 = shuffleArray(DATA.unique_questions).slice(0, 60);
@@ -2099,6 +2301,7 @@
   $("btnOpenCmd").addEventListener("click", openCmdPalette);
 
   $("btnPracticeAll").addEventListener("click", () => {
+    closeMobileDrawer();
     startSession({ title: `Ngân hàng ${DATA.unique_questions.length} câu duy nhất`, mode: "practice", examSlug: null, questions: DATA.unique_questions });
   });
   $("btnHotQuestions").addEventListener("click", () => {
@@ -2144,7 +2347,7 @@
   });
 
   // Flashcard Controls (including Image <-> Text Copy Switch & Copy buttons)
-  $("fcSourceSelect").addEventListener("change", () => initFlashcardDeck($("fcSourceSelect").value));
+  $("fcSourceSelect").addEventListener("change", () => { initFlashcardDeck($("fcSourceSelect").value); closeMobileDrawer(); });
   document.querySelectorAll("#fcModeToggle .seg-btn").forEach(btn => {
     btn.addEventListener("click", () => setFcFrontMode(btn.dataset.fcmode));
   });
@@ -2173,8 +2376,9 @@
     fc.idx = 0;
     fc.flipped = false;
     renderFlashcard();
+    closeMobileDrawer();
   });
-  $("btnFcReset").addEventListener("click", () => initFlashcardDeck($("fcSourceSelect").value));
+  $("btnFcReset").addEventListener("click", () => { initFlashcardDeck($("fcSourceSelect").value); closeMobileDrawer(); });
   $("fcScene").addEventListener("click", () => {
     const sel = window.getSelection ? window.getSelection().toString() : "";
     if (sel && sel.length > 0) return;
@@ -2206,9 +2410,9 @@
   $("btnFcImageBack").addEventListener("click", openFcImg);
 
   // Learn Mode Controls
-  $("learnSourceSelect").addEventListener("change", () => initLearnPool($("learnSourceSelect").value));
-  $("learnChunkSelect").addEventListener("change", () => initLearnPool($("learnSourceSelect").value));
-  $("btnLearnStartNew").addEventListener("click", () => initLearnPool($("learnSourceSelect").value));
+  $("learnSourceSelect").addEventListener("change", () => { initLearnPool($("learnSourceSelect").value); closeMobileDrawer(); });
+  $("learnChunkSelect").addEventListener("change", () => { initLearnPool($("learnSourceSelect").value); closeMobileDrawer(); });
+  $("btnLearnStartNew").addEventListener("click", () => { initLearnPool($("learnSourceSelect").value); closeMobileDrawer(); });
   $("btnLearnCheck").addEventListener("click", checkLearnAnswer);
   $("btnLearnContinue").addEventListener("click", advanceLearnQueue);
   $("btnLearnBookmark").addEventListener("click", () => {
@@ -2287,6 +2491,10 @@
     }
     if ($("finishModal").style.display === "flex") {
       if (e.key === "Escape") closeFinishModal();
+      return;
+    }
+    if (mobileDrawerOpen) {
+      if (e.key === "Escape") { e.preventDefault(); closeMobileDrawer(); }
       return;
     }
     if (cmdState.open) {
@@ -2400,6 +2608,7 @@
 
   const initialHash = window.location.hash || saved?.lastRoute || "#/home";
   applyHashRoute(initialHash);
+  syncResponsiveToolbars();
   syncHash(false);
   window.scrollTo(0, 0);
 })();
