@@ -80,7 +80,7 @@
     quiz:      { elId: "eosPaletteBox",   hostId: "eosPaletteHost",   title: "Bảng câu hỏi" },
   };
   function uiIcon(name, size = "sm") {
-    return `<img class="ui-ic ui-ic-${size}" src="icons/ui/${name}.png" alt="" />`;
+    return `<img class="ui-ic ui-ic-${size}" src="icons/ui/${name}.png?v=2" alt="" />`;
   }
 
   // ==================== SESSION PERSISTENCE (F5-PROOF) ====================

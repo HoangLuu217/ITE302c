@@ -43,7 +43,7 @@
   <link rel="apple-touch-icon-precomposed" sizes="180x180" href="icons/apple-touch-icon.png?v=2" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=2" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=2" />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <!-- ==================== GLOBAL LIQUID GLASS TOPBAR ==================== -->
@@ -87,12 +87,12 @@
 
       <div class="topbar-actions">
         <button class="cmd-trigger-btn" id="btnOpenCmd" title="Tìm nhanh (Ctrl+K)">
-          <img class="ui-ic ui-ic-sm" src="icons/ui/search.png" alt="" />
+          <img class="ui-ic ui-ic-sm" src="icons/ui/search.png?v=2" alt="" />
           <span class="cmd-label">Tìm</span>
           <span class="kbd">Ctrl+K</span>
         </button>
         <button class="icon-btn" id="btnTheme" title="Đổi Đen / Trắng">
-          <img class="ui-ic" src="icons/ui/theme.png" alt="" />
+          <img class="ui-ic" src="icons/ui/theme.png?v=2" alt="" />
         </button>
       </div>
     </div>
@@ -132,28 +132,28 @@
       <div class="drawer-section">
         <div class="drawer-section-title">Điều hướng</div>
         <nav class="drawer-nav" id="drawerNav">
-          <button class="drawer-nav-item active" data-view="home"><img class="ui-ic" src="icons/ui/home.png" alt="" /><span>Trang chủ</span></button>
-          <button class="drawer-nav-item" data-view="learn"><img class="ui-ic" src="icons/ui/learn.png" alt="" /><span>Learn</span></button>
-          <button class="drawer-nav-item" data-view="flashcard"><img class="ui-ic" src="icons/ui/flashcard.png" alt="" /><span>Flashcard</span></button>
-          <button class="drawer-nav-item" data-view="bank"><img class="ui-ic" src="icons/ui/book.png" alt="" /><span>Tra cứu (404)</span></button>
-          <button class="drawer-nav-item" data-view="history"><img class="ui-ic" src="icons/ui/history.png" alt="" /><span>Lịch sử</span></button>
+          <button class="drawer-nav-item active" data-view="home"><img class="ui-ic" src="icons/ui/home.png?v=2" alt="" /><span>Trang chủ</span></button>
+          <button class="drawer-nav-item" data-view="learn"><img class="ui-ic" src="icons/ui/learn.png?v=2" alt="" /><span>Learn</span></button>
+          <button class="drawer-nav-item" data-view="flashcard"><img class="ui-ic" src="icons/ui/flashcard.png?v=2" alt="" /><span>Flashcard</span></button>
+          <button class="drawer-nav-item" data-view="bank"><img class="ui-ic" src="icons/ui/book.png?v=2" alt="" /><span>Tra cứu (404)</span></button>
+          <button class="drawer-nav-item" data-view="history"><img class="ui-ic" src="icons/ui/history.png?v=2" alt="" /><span>Lịch sử</span></button>
         </nav>
       </div>
 
       <div class="drawer-section">
         <div class="drawer-section-title">Ôn nhanh</div>
         <div class="drawer-quick-grid">
-          <button class="drawer-quick-btn" data-quick="mock"><img class="ui-ic ui-ic-sm" src="icons/ui/exam.png" alt="" /><span>Thi thử 60'</span></button>
-          <button class="drawer-quick-btn" data-quick="hot"><img class="ui-ic ui-ic-sm" src="icons/ui/fire.png" alt="" /><span>Hay ra thi</span></button>
-          <button class="drawer-quick-btn" data-quick="mistakes"><img class="ui-ic ui-ic-sm" src="icons/ui/mistake.png" alt="" /><span>Câu làm sai</span></button>
-          <button class="drawer-quick-btn" data-quick="bookmarks"><img class="ui-ic ui-ic-sm" src="icons/ui/bookmark.png" alt="" /><span>Đã lưu</span></button>
+          <button class="drawer-quick-btn" data-quick="mock"><img class="ui-ic ui-ic-sm" src="icons/ui/exam.png?v=2" alt="" /><span>Thi thử 60'</span></button>
+          <button class="drawer-quick-btn" data-quick="hot"><img class="ui-ic ui-ic-sm" src="icons/ui/fire.png?v=2" alt="" /><span>Hay ra thi</span></button>
+          <button class="drawer-quick-btn" data-quick="mistakes"><img class="ui-ic ui-ic-sm" src="icons/ui/mistake.png?v=2" alt="" /><span>Câu làm sai</span></button>
+          <button class="drawer-quick-btn" data-quick="bookmarks"><img class="ui-ic ui-ic-sm" src="icons/ui/bookmark.png?v=2" alt="" /><span>Đã lưu</span></button>
         </div>
       </div>
     </div>
 
     <div class="mobile-drawer-foot">
-      <button class="btn btn-secondary btn-sm" id="btnDrawerCmd" style="flex:1;"><img class="ui-ic ui-ic-sm" src="icons/ui/search.png" alt="" /><span>Tìm 404 câu</span></button>
-      <button class="btn btn-outline btn-sm" id="btnDrawerTheme"><img class="ui-ic ui-ic-sm" src="icons/ui/theme.png" alt="" /><span id="drawerThemeLabel">Sáng</span></button>
+      <button class="btn btn-secondary btn-sm" id="btnDrawerCmd" style="flex:1;"><img class="ui-ic ui-ic-sm" src="icons/ui/search.png?v=2" alt="" /><span>Tìm 404 câu</span></button>
+      <button class="btn btn-outline btn-sm" id="btnDrawerTheme"><img class="ui-ic ui-ic-sm" src="icons/ui/theme.png?v=2" alt="" /><span id="drawerThemeLabel">Sáng</span></button>
     </div>
   </aside>
 
@@ -166,9 +166,9 @@
         <div class="hero-content">
           <h1>Luyện thi ITE302c</h1>
           <div class="hero-cta">
-            <button class="btn btn-primary btn-lg" id="btnRandomMock"><img class="ui-ic" src="icons/ui/exam.png" alt="" /><span>Thi thử 60'</span></button>
-            <button class="btn btn-secondary btn-lg" id="btnStartLearnQuick"><img class="ui-ic" src="icons/ui/learn.png" alt="" /><span>Learn</span></button>
-            <button class="btn btn-outline btn-lg" id="btnStartFlashcardQuick"><img class="ui-ic" src="icons/ui/flashcard.png" alt="" /><span>Flashcard</span></button>
+            <button class="btn btn-primary btn-lg" id="btnRandomMock"><img class="ui-ic" src="icons/ui/exam.png?v=2" alt="" /><span>Thi thử 60'</span></button>
+            <button class="btn btn-secondary btn-lg" id="btnStartLearnQuick"><img class="ui-ic" src="icons/ui/learn.png?v=2" alt="" /><span>Learn</span></button>
+            <button class="btn btn-outline btn-lg" id="btnStartFlashcardQuick"><img class="ui-ic" src="icons/ui/flashcard.png?v=2" alt="" /><span>Flashcard</span></button>
           </div>
         </div>
         <div class="hero-stats" id="heroStats"></div>
@@ -178,7 +178,7 @@
       <div class="quick-strip">
         <button class="quick-pill-btn" id="btnHotQuestions">
           <div class="quick-pill-left">
-            <div class="quick-icon-wrap"><img class="ui-ic ui-ic-md" src="icons/ui/fire.png" alt="" /></div>
+            <div class="quick-icon-wrap"><img class="ui-ic ui-ic-md" src="icons/ui/fire.png?v=2" alt="" /></div>
             <div>
               <div class="quick-pill-title">Hay ra thi (≥3 đề)</div>
               <div class="quick-pill-sub" id="hotCountText">171 câu</div>
@@ -189,7 +189,7 @@
 
         <button class="quick-pill-btn" id="btnMistakes">
           <div class="quick-pill-left">
-            <div class="quick-icon-wrap"><img class="ui-ic ui-ic-md" src="icons/ui/mistake.png" alt="" /></div>
+            <div class="quick-icon-wrap"><img class="ui-ic ui-ic-md" src="icons/ui/mistake.png?v=2" alt="" /></div>
             <div>
               <div class="quick-pill-title">Câu làm sai</div>
               <div class="quick-pill-sub" id="mistakesCountText">0 câu</div>
@@ -200,7 +200,7 @@
 
         <button class="quick-pill-btn" id="btnBookmarks">
           <div class="quick-pill-left">
-            <div class="quick-icon-wrap"><img class="ui-ic ui-ic-md" src="icons/ui/bookmark.png" alt="" /></div>
+            <div class="quick-icon-wrap"><img class="ui-ic ui-ic-md" src="icons/ui/bookmark.png?v=2" alt="" /></div>
             <div>
               <div class="quick-pill-title">Đã đánh dấu</div>
               <div class="quick-pill-sub" id="bookmarksCountText">0 câu</div>
@@ -211,7 +211,7 @@
 
         <button class="quick-pill-btn" id="btnMultiSelect">
           <div class="quick-pill-left">
-            <div class="quick-icon-wrap"><img class="ui-ic ui-ic-md" src="icons/ui/multi.png" alt="" /></div>
+            <div class="quick-icon-wrap"><img class="ui-ic ui-ic-md" src="icons/ui/multi.png?v=2" alt="" /></div>
             <div>
               <div class="quick-pill-title">Nhiều đáp án</div>
               <div class="quick-pill-sub" id="multiCountText">62 câu</div>
@@ -224,7 +224,7 @@
       <!-- Shuffle options (reparented into mobile vertical drawer on <=960px) -->
       <div class="mobile-slim-bar" id="homeMobileBar" style="margin-top:0.75rem;">
         <button type="button" class="mobile-slim-trigger" id="btnHomeOpenDrawer">
-          <img class="ui-ic ui-ic-sm" src="icons/ui/settings.png" alt="" />
+          <img class="ui-ic ui-ic-sm" src="icons/ui/settings.png?v=2" alt="" />
           <span class="slim-text" id="homeMobileOptLabel">Tùy chọn đề &amp; Luyện 404 câu</span>
           <span class="slim-caret">▾</span>
         </button>
@@ -240,19 +240,19 @@
             <input type="checkbox" id="optShuffleOpt" />
             <span>Xáo trộn đáp án</span>
           </label>
-          <button class="btn btn-ghost btn-sm" id="btnPracticeAll" style="margin-left:auto;"><img class="ui-ic ui-ic-sm" src="icons/ui/book.png" alt="" /><span>Luyện 404 câu</span></button>
+          <button class="btn btn-ghost btn-sm" id="btnPracticeAll" style="margin-left:auto;"><img class="ui-ic ui-ic-sm" src="icons/ui/book.png?v=2" alt="" /><span>Luyện 404 câu</span></button>
         </div>
       </div>
 
       <!-- 16 Real Exams -->
       <div class="section-header">
-        <h2><img class="ui-ic ui-ic-md" src="icons/ui/exam.png" alt="" /><span>16 Đề Thi Thật (SU26 → SP24)</span></h2>
+        <h2><img class="ui-ic ui-ic-md" src="icons/ui/exam.png?v=2" alt="" /><span>16 Đề Thi Thật (SU26 → SP24)</span></h2>
       </div>
       <div class="exams-grid" id="examsGrid"></div>
 
       <!-- 7 Topics -->
       <div class="section-header" style="margin-top:1.7rem;">
-        <h2><img class="ui-ic ui-ic-md" src="icons/ui/book.png" alt="" /><span>7 Chuyên đề</span></h2>
+        <h2><img class="ui-ic ui-ic-md" src="icons/ui/book.png?v=2" alt="" /><span>7 Chuyên đề</span></h2>
       </div>
       <div class="topics-grid" id="topicsGrid"></div>
     </section>
@@ -269,7 +269,7 @@
               <span class="eos-student-tag" id="quizMeta">60 câu</span>
             </div>
             <div class="eos-topbar-right">
-              <button class="btn-eos mobile-only-inline" id="btnEosMobilePalette"><img class="ui-ic ui-ic-sm" src="icons/ui/settings.png" alt="" /><span>Câu</span><span id="eosMobileQCounter">1/60</span></button>
+              <button class="btn-eos mobile-only-inline" id="btnEosMobilePalette"><img class="ui-ic ui-ic-sm" src="icons/ui/settings.png?v=2" alt="" /><span>Câu</span><span id="eosMobileQCounter">1/60</span></button>
               <div class="eos-score-pill" id="quizScorePill">Đúng: 0/0</div>
               <div class="eos-timer" id="quizTimer" style="display:none;">60:00</div>
               <button class="btn-eos primary" id="btnSubmitQuiz">Nộp bài</button>
@@ -306,7 +306,7 @@
               </div>
               <div class="eos-tool-btns">
                 <button class="btn-tool" id="btnToggleFlag" style="justify-content:center;">Gắn cờ</button>
-                <button class="btn-tool" id="btnToggleBookmark" style="justify-content:center;"><img class="ui-ic ui-ic-sm" src="icons/ui/bookmark.png" alt="" /><span>Lưu</span></button>
+                <button class="btn-tool" id="btnToggleBookmark" style="justify-content:center;"><img class="ui-ic ui-ic-sm" src="icons/ui/bookmark.png?v=2" alt="" /><span>Lưu</span></button>
               </div>
             </div>
 
@@ -337,7 +337,7 @@
                   <span class="badge badge-topic" id="qTopicBadge">Chuyên đề</span>
                   <span class="badge badge-topic" id="qAppearBadge" style="display:none;"></span>
                 </div>
-                <button class="btn-tool" id="btnViewImage"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png" alt="" /><span>Ảnh gốc</span></button>
+                <button class="btn-tool" id="btnViewImage"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png?v=2" alt="" /><span>Ảnh gốc</span></button>
               </div>
 
               <div class="q-text" id="qText"></div>
@@ -368,7 +368,7 @@
     <section id="view-flashcard" class="view">
       <div class="mobile-slim-bar" id="fcMobileBar">
         <button type="button" class="mobile-slim-trigger" id="btnFcOpenDrawer">
-          <img class="ui-ic ui-ic-sm" src="icons/ui/settings.png" alt="" />
+          <img class="ui-ic ui-ic-sm" src="icons/ui/settings.png?v=2" alt="" />
           <span class="slim-text" id="fcMobileDeckLabel">Toàn bộ 404 câu</span>
           <span class="slim-caret">▾</span>
         </button>
@@ -378,11 +378,11 @@
       <div id="fcToolbarHost">
         <div class="fc-toolbar" id="fcToolbar">
           <div class="fc-controls-left">
-            <strong class="toolbar-title-desktop"><img class="ui-ic" src="icons/ui/flashcard.png" alt="" /><span>Flashcard</span></strong>
+            <strong class="toolbar-title-desktop"><img class="ui-ic" src="icons/ui/flashcard.png?v=2" alt="" /><span>Flashcard</span></strong>
             <select id="fcSourceSelect" class="select-input"></select>
             <div class="seg-toggle" id="fcModeToggle" role="group">
-              <button type="button" class="seg-btn active" data-fcmode="image"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png" alt="" /><span>Ảnh gốc</span></button>
-              <button type="button" class="seg-btn" data-fcmode="text"><img class="ui-ic ui-ic-sm" src="icons/ui/copy.png" alt="" /><span>Chữ (Copy)</span></button>
+              <button type="button" class="seg-btn active" data-fcmode="image"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png?v=2" alt="" /><span>Ảnh gốc</span></button>
+              <button type="button" class="seg-btn" data-fcmode="text"><img class="ui-ic ui-ic-sm" src="icons/ui/copy.png?v=2" alt="" /><span>Chữ (Copy)</span></button>
             </div>
             <label class="toggle-chip" id="fcHideOptsLabel" style="display:none;">
               <input type="checkbox" id="fcHideOpts" />
@@ -390,7 +390,7 @@
             </label>
           </div>
           <div class="fc-controls-right">
-            <button class="btn btn-secondary btn-sm" id="btnFcShuffle"><img class="ui-ic ui-ic-sm" src="icons/ui/shuffle.png" alt="" /><span>Xáo trộn</span></button>
+            <button class="btn btn-secondary btn-sm" id="btnFcShuffle"><img class="ui-ic ui-ic-sm" src="icons/ui/shuffle.png?v=2" alt="" /><span>Xáo trộn</span></button>
             <button class="btn btn-outline btn-sm" id="btnFcReset">↻ Học lại</button>
           </div>
         </div>
@@ -418,10 +418,10 @@
                     <span class="badge badge-topic" id="fcAppearFront"></span>
                   </div>
                   <div class="fc-head-tools">
-                    <button class="btn-tool" id="btnFcSwitchMode"><img class="ui-ic ui-ic-sm" src="icons/ui/copy.png" alt="" /><span>Chữ</span></button>
-                    <button class="btn-tool" id="btnFcCopyFront"><img class="ui-ic ui-ic-sm" src="icons/ui/copy.png" alt="" /><span>Copy</span></button>
-                    <button class="btn-tool" id="btnFcBookmark"><img class="ui-ic ui-ic-sm" src="icons/ui/bookmark.png" alt="" /><span>Lưu</span></button>
-                    <button class="btn-tool" id="btnFcImageFront"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png" alt="" /><span>Phóng to</span></button>
+                    <button class="btn-tool" id="btnFcSwitchMode"><img class="ui-ic ui-ic-sm" src="icons/ui/copy.png?v=2" alt="" /><span>Chữ</span></button>
+                    <button class="btn-tool" id="btnFcCopyFront"><img class="ui-ic ui-ic-sm" src="icons/ui/copy.png?v=2" alt="" /><span>Copy</span></button>
+                    <button class="btn-tool" id="btnFcBookmark"><img class="ui-ic ui-ic-sm" src="icons/ui/bookmark.png?v=2" alt="" /><span>Lưu</span></button>
+                    <button class="btn-tool" id="btnFcImageFront"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png?v=2" alt="" /><span>Phóng to</span></button>
                   </div>
                 </div>
 
@@ -448,8 +448,8 @@
                     <span class="badge badge-topic" id="fcBackCid">Q001</span>
                   </div>
                   <div class="fc-head-tools">
-                    <button class="btn-tool" id="btnFcCopyBack"><img class="ui-ic ui-ic-sm" src="icons/ui/copy.png" alt="" /><span>Copy</span></button>
-                    <button class="btn-tool" id="btnFcImageBack"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png" alt="" /><span>Ảnh gốc</span></button>
+                    <button class="btn-tool" id="btnFcCopyBack"><img class="ui-ic ui-ic-sm" src="icons/ui/copy.png?v=2" alt="" /><span>Copy</span></button>
+                    <button class="btn-tool" id="btnFcImageBack"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png?v=2" alt="" /><span>Ảnh gốc</span></button>
                   </div>
                 </div>
 
@@ -482,7 +482,7 @@
     <section id="view-learn" class="view">
       <div class="mobile-slim-bar" id="learnMobileBar">
         <button type="button" class="mobile-slim-trigger" id="btnLearnOpenDrawer">
-          <img class="ui-ic ui-ic-sm" src="icons/ui/settings.png" alt="" />
+          <img class="ui-ic ui-ic-sm" src="icons/ui/settings.png?v=2" alt="" />
           <span class="slim-text" id="learnMobileDeckLabel">Toàn bộ 404 câu · 20 câu/chặng</span>
           <span class="slim-caret">▾</span>
         </button>
@@ -491,7 +491,7 @@
       <div id="learnToolbarHost">
         <div class="learn-toolbar" id="learnToolbar">
           <div class="fc-controls-left">
-            <strong class="toolbar-title-desktop"><img class="ui-ic" src="icons/ui/learn.png" alt="" /><span>Learn</span></strong>
+            <strong class="toolbar-title-desktop"><img class="ui-ic" src="icons/ui/learn.png?v=2" alt="" /><span>Learn</span></strong>
             <select id="learnSourceSelect" class="select-input"></select>
             <select id="learnChunkSelect" class="select-input">
               <option value="15">15 câu / chặng</option>
@@ -530,8 +530,8 @@
               <span class="badge badge-topic" id="learnTopicBadge">Topic</span>
             </div>
             <div style="display:flex; gap:0.4rem;">
-              <button class="btn-tool" id="btnLearnBookmark"><img class="ui-ic ui-ic-sm" src="icons/ui/bookmark.png" alt="" /><span>Lưu</span></button>
-              <button class="btn-tool" id="btnLearnImage"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png" alt="" /><span>Ảnh gốc</span></button>
+              <button class="btn-tool" id="btnLearnBookmark"><img class="ui-ic ui-ic-sm" src="icons/ui/bookmark.png?v=2" alt="" /><span>Lưu</span></button>
+              <button class="btn-tool" id="btnLearnImage"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png?v=2" alt="" /><span>Ảnh gốc</span></button>
             </div>
           </div>
 
@@ -583,10 +583,10 @@
     <!-- ==================== VIEW: STUDY BANK ==================== -->
     <section id="view-bank" class="view">
       <div class="section-header">
-        <h2><img class="ui-ic ui-ic-md" src="icons/ui/book.png" alt="" /><span>Ngân hàng 404 câu</span></h2>
+        <h2><img class="ui-ic ui-ic-md" src="icons/ui/book.png?v=2" alt="" /><span>Ngân hàng 404 câu</span></h2>
         <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-          <button class="btn btn-primary btn-sm" id="btnQuizFromFilter"><img class="ui-ic ui-ic-sm" src="icons/ui/exam.png" alt="" /><span>Luyện bộ lọc</span></button>
-          <button class="btn btn-secondary btn-sm" id="btnLearnFromFilter"><img class="ui-ic ui-ic-sm" src="icons/ui/learn.png" alt="" /><span>Learn bộ lọc</span></button>
+          <button class="btn btn-primary btn-sm" id="btnQuizFromFilter"><img class="ui-ic ui-ic-sm" src="icons/ui/exam.png?v=2" alt="" /><span>Luyện bộ lọc</span></button>
+          <button class="btn btn-secondary btn-sm" id="btnLearnFromFilter"><img class="ui-ic ui-ic-sm" src="icons/ui/learn.png?v=2" alt="" /><span>Learn bộ lọc</span></button>
         </div>
       </div>
 
@@ -594,7 +594,7 @@
         <div class="bank-search-row">
           <input type="search" id="bankSearch" class="search-input" placeholder="Tìm từ khóa..." />
           <button type="button" class="btn btn-secondary btn-sm mobile-only-inline" id="btnBankOpenFilter">
-            <img class="ui-ic ui-ic-sm" src="icons/ui/settings.png" alt="" />
+            <img class="ui-ic ui-ic-sm" src="icons/ui/settings.png?v=2" alt="" />
             <span>Bộ lọc</span>
             <span class="filter-count-badge" id="bankFilterBadge" style="display:none;">0</span>
           </button>
@@ -632,7 +632,7 @@
     <!-- ==================== VIEW: HISTORY ==================== -->
     <section id="view-history" class="view">
       <div class="section-header">
-        <h2><img class="ui-ic ui-ic-md" src="icons/ui/history.png" alt="" /><span>Lịch sử</span></h2>
+        <h2><img class="ui-ic ui-ic-md" src="icons/ui/history.png?v=2" alt="" /><span>Lịch sử</span></h2>
         <button class="btn btn-danger-outline btn-sm" id="btnResetProgress">Xóa tiến độ</button>
       </div>
       <div id="historyList" class="history-list"></div>
@@ -664,7 +664,7 @@
   <div class="modal-backdrop" id="cmdPaletteModal" style="display:none;">
     <div class="modal-content cmd-modal">
       <div class="cmd-search-bar">
-        <img class="ui-ic" src="icons/ui/search.png" alt="" />
+        <img class="ui-ic" src="icons/ui/search.png?v=2" alt="" />
         <input type="text" id="cmdSearchInput" placeholder="Tìm trong 404 câu..." autocomplete="off" />
         <button class="icon-btn" id="btnCloseCmd" title="Đóng">✕</button>
       </div>
@@ -704,6 +704,6 @@
   <div class="copy-toast" id="copyToast" role="status" aria-live="polite"></div>
 
   <script src="quiz_data.js"></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
