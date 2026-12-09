@@ -73,7 +73,6 @@
   let mobileDrawerOpen = false;
   const MOBILE_MQ = window.matchMedia("(max-width: 960px)");
   const MOBILE_CONTEXT_MAP = {
-    home:      { elId: "homeOptionsBar",  hostId: "homeOptionsHost",  title: "Tùy chọn" },
     flashcard: { elId: "fcToolbar",       hostId: "fcToolbarHost",    title: "Flashcard" },
     learn:     { elId: "learnToolbar",    hostId: "learnToolbarHost", title: "Learn" },
     bank:      { elId: "bankFilterGroup", hostId: "bankFilterHost",   title: "Bộ lọc" },
@@ -2305,7 +2304,6 @@
   $("btnDrawerTheme").addEventListener("click", () => $("btnTheme").click());
 
   // Slim contextual bar triggers on mobile
-  $("btnHomeOpenDrawer").addEventListener("click", () => openMobileDrawer(true));
   $("btnFcOpenDrawer").addEventListener("click", () => openMobileDrawer(true));
   $("btnFcMobileQuickMode").addEventListener("click", () => setFcFrontMode(fcFrontMode === "image" ? "text" : "image"));
   $("btnLearnOpenDrawer").addEventListener("click", () => openMobileDrawer(true));
