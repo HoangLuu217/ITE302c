@@ -10,6 +10,10 @@
   const STORAGE_KEY = "ite302c_quiz_progress_v1";
   const SESSIONS_KEY = "ite302c_sessions_v2";
   const THEME_KEY = "ite302c_eos_theme_v2";
+  const VI_CACHE_KEY = "ite302c_vi_cache_v1";
+  const VI_AUTO_KEY = "ite302c_vi_auto_v1";
+
+  const TRANSLATE_SVG = `<svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>`;
 
   const TOPIC_VI = {
     "AI Bias, Fairness & Predictive Models": "Thiên vị AI, Công bằng & Mô hình dự đoán",
@@ -60,6 +64,180 @@
   let progress = loadProgress();
   function saveProgress() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (e) {}
+  }
+
+  // ==================== EN -> VI TRANSLATION API + PERSISTENT CACHE ====================
+  function loadViCache() {
+    try {
+      const raw = localStorage.getItem(VI_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch (e) {}
+    return {};
+  }
+
+  let viCache = loadViCache();
+  let viAutoTranslate = localStorage.getItem(VI_AUTO_KEY) === "1";
+  const viPending = new Map();
+  const viErrors = new Set();
+  const viCardOpen = new Set();
+
+  function saveViCache() {
+    try {
+      localStorage.setItem(VI_CACHE_KEY, JSON.stringify(viCache));
+    } catch (e) {
+      // If localStorage is full, prune oldest half of cached entries and retry once
+      try {
+        const keys = Object.keys(viCache);
+        keys.slice(0, Math.floor(keys.length / 2)).forEach(k => delete viCache[k]);
+        localStorage.setItem(VI_CACHE_KEY, JSON.stringify(viCache));
+      } catch (e2) {}
+    }
+  }
+
+  function cleanForTranslate(s) {
+    return String(s ?? "").replace(/\s*\r?\n\s*/g, " ").replace(/\s{2,}/g, " ").trim();
+  }
+
+  function viKeyOf(q) {
+    return q.cid || q.id;
+  }
+
+  function getCachedVi(q) {
+    const entry = viCache[viKeyOf(q)];
+    if (!entry || !entry.q || !entry.opts) return null;
+    for (const rawOpt of Object.values(q.options)) {
+      const clean = cleanForTranslate(rawOpt);
+      if (!entry.opts[clean]) return null;
+    }
+    return entry;
+  }
+
+  function getOptVi(entry, rawOpt) {
+    if (!entry || !entry.opts) return "";
+    return entry.opts[cleanForTranslate(rawOpt)] || "";
+  }
+
+  async function fetchGtxTranslate(text) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 9000);
+    try {
+      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t&q=${encodeURIComponent(text)}`;
+      const res = await fetch(url, { signal: ctrl.signal });
+      if (!res.ok) throw new Error(`GTX HTTP ${res.status}`);
+      const data = await res.json();
+      if (!Array.isArray(data) || !Array.isArray(data[0])) throw new Error("Invalid GTX payload");
+      const out = data[0].map(seg => (seg && seg[0] ? seg[0] : "")).join("").trim();
+      if (!out) throw new Error("Empty GTX output");
+      return out;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function fetchMyMemoryTranslate(text) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 9000);
+    try {
+      const url = `https://api.mymemory.translated.net/get?langpair=en|vi&q=${encodeURIComponent(text)}`;
+      const res = await fetch(url, { signal: ctrl.signal });
+      if (!res.ok) throw new Error(`MyMemory HTTP ${res.status}`);
+      const data = await res.json();
+      const out = data?.responseData?.translatedText;
+      if (!out || Number(data?.responseStatus) !== 200) throw new Error("Invalid MyMemory payload");
+      return String(out).trim();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function translateSingleText(text) {
+    if (!text) return "";
+    try {
+      return await fetchGtxTranslate(text);
+    } catch (e) {
+      return await fetchMyMemoryTranslate(text);
+    }
+  }
+
+  function translateQuestionVi(q) {
+    const key = viKeyOf(q);
+    const cached = getCachedVi(q);
+    if (cached) return Promise.resolve(cached);
+    if (viPending.has(key)) return viPending.get(key);
+
+    viErrors.delete(key);
+    const qClean = cleanForTranslate(q.question);
+    const uniqueOpts = [];
+    const seen = new Set();
+    Object.values(q.options).forEach(raw => {
+      const c = cleanForTranslate(raw);
+      if (c && !seen.has(c)) { seen.add(c); uniqueOpts.push(c); }
+    });
+    const items = [qClean, ...uniqueOpts];
+
+    const promise = (async () => {
+      let translated = null;
+      // Fast path: single batched Google GTX call using double-newline separator
+      try {
+        const joined = await fetchGtxTranslate(items.join("\n\n"));
+        const parts = joined.split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
+        if (parts.length === items.length) translated = parts;
+      } catch (e) {}
+
+      // Fallback: per-item GTX -> MyMemory
+      if (!translated) {
+        translated = await Promise.all(items.map(translateSingleText));
+      }
+
+      const prevOpts = (viCache[key] && viCache[key].opts) ? { ...viCache[key].opts } : {};
+      uniqueOpts.forEach((orig, idx) => {
+        prevOpts[orig] = translated[idx + 1] || orig;
+      });
+      const entry = { q: translated[0] || qClean, opts: prevOpts };
+      viCache[key] = entry;
+      saveViCache();
+      return entry;
+    })()
+      .catch(err => {
+        viErrors.add(key);
+        throw err;
+      })
+      .finally(() => {
+        viPending.delete(key);
+      });
+
+    viPending.set(key, promise);
+    return promise;
+  }
+
+  let prefetchTimer = null;
+  function prefetchViQuestion(q) {
+    if (!viAutoTranslate || !q || getCachedVi(q) || viPending.has(viKeyOf(q))) return;
+    clearTimeout(prefetchTimer);
+    prefetchTimer = setTimeout(() => {
+      if (viAutoTranslate && !getCachedVi(q)) {
+        translateQuestionVi(q).catch(() => {});
+      }
+    }, 260);
+  }
+
+  function setTranslateBtnState(btn, { active = false, loading = false } = {}) {
+    if (!btn) return;
+    btn.classList.toggle("active", active);
+    const label = loading ? "Đang dịch..." : active ? "Đã dịch VI" : "Dịch VI";
+    btn.innerHTML = `${TRANSLATE_SVG}<span>${label}</span>`;
+  }
+
+  function toggleAutoTranslateVi() {
+    viAutoTranslate = !viAutoTranslate;
+    try { localStorage.setItem(VI_AUTO_KEY, viAutoTranslate ? "1" : "0"); } catch (e) {}
+    const v = activeViewName();
+    if (v === "quiz" && session) renderCurrentQuestion({ skipSync: true });
+    else if (v === "flashcard" && fc) renderFlashcard({ skipSync: true });
+    else if (v === "learn" && learn) renderLearnQuestion({ skipSync: true });
   }
 
   // ==================== RUNTIME STATES ====================
@@ -1145,7 +1323,41 @@
       appBadge.style.display = "none";
     }
 
+    const viKey = viKeyOf(q);
+    const viEntry = viAutoTranslate ? getCachedVi(q) : null;
+    const viLoading = viAutoTranslate && !viEntry && !viErrors.has(viKey);
+    setTranslateBtnState($("btnQuizTranslate"), { active: viAutoTranslate, loading: viLoading });
+
     $("qText").textContent = q.question;
+    const qViBox = $("qTextVi");
+    if (viAutoTranslate) {
+      qViBox.style.display = "block";
+      if (viEntry) {
+        qViBox.className = "vi-q-box";
+        qViBox.innerHTML = `<span class="vi-tag">VI</span>${escHtml(viEntry.q)}`;
+      } else if (viErrors.has(viKey)) {
+        qViBox.className = "vi-q-box is-error";
+        qViBox.textContent = "Không thể kết nối API dịch. Bấm lại Dịch VI để thử lại.";
+      } else {
+        qViBox.className = "vi-q-box is-loading";
+        qViBox.textContent = "Đang dịch câu hỏi và đáp án sang tiếng Việt...";
+        translateQuestionVi(q)
+          .then(() => {
+            if (session && session.questions[session.index] && viKeyOf(session.questions[session.index]) === viKey && activeViewName() === "quiz") {
+              renderCurrentQuestion({ skipSync: true });
+            }
+          })
+          .catch(() => {
+            if (session && session.questions[session.index] && viKeyOf(session.questions[session.index]) === viKey && activeViewName() === "quiz") {
+              renderCurrentQuestion({ skipSync: true });
+            }
+          });
+      }
+      if (viEntry && session.questions[idx + 1]) prefetchViQuestion(session.questions[idx + 1]);
+    } else {
+      qViBox.style.display = "none";
+    }
+
     if (q.has_figure && q.figure_rel) {
       $("qFigureWrap").style.display = "block";
       $("qFigureImg").src = q.figure_rel;
@@ -1164,10 +1376,11 @@
       } else if (isSel) {
         cls += " selected";
       }
+      const optVi = viEntry ? getOptVi(viEntry, q.options[k]) : "";
       return `
         <button class="${cls}" data-opt="${k}" ${isPractice && isChecked ? "disabled" : ""}>
           <span class="opt-key">${k}</span>
-          <span class="opt-text">${escHtml(q.options[k])}</span>
+          <span class="opt-text">${escHtml(q.options[k])}${optVi ? `<span class="opt-vi">${escHtml(optVi)}</span>` : ""}</span>
           ${statusTxt ? `<span class="opt-status">${statusTxt}</span>` : ""}
         </button>
       `;
@@ -1460,12 +1673,24 @@
         : status === "unanswered"
           ? "Chưa trả lời"
           : `✗ Bạn chọn: ${userAns.split("").join(", ")}`;
+      const rKey = viKeyOf(q);
+      const rOpen = viCardOpen.has(rKey);
+      const rVi = rOpen ? getCachedVi(q) : null;
+      const rLoading = rOpen && !rVi && viPending.has(rKey);
       const optHtml = Object.keys(q.options).sort().map(k => {
         let cls = "bank-opt";
         if (ansSet.has(k)) cls += " is-ans";
         else if (userSet.has(k)) cls += " is-user-wrong";
-        return `<li class="${cls}"><strong>${k}.</strong> ${escHtml(q.options[k])}</li>`;
+        const oVi = rVi ? getOptVi(rVi, q.options[k]) : "";
+        return `<li class="${cls}"><strong>${k}.</strong> ${escHtml(q.options[k])}${oVi ? `<span class="opt-vi">${escHtml(oVi)}</span>` : ""}</li>`;
       }).join("");
+      const qViHtml = rOpen
+        ? rVi
+          ? `<div class="vi-q-box" style="margin:0.45rem 0 0.25rem;"><span class="vi-tag">VI</span>${escHtml(rVi.q)}</div>`
+          : viErrors.has(rKey)
+            ? `<div class="vi-q-box is-error" style="margin:0.45rem 0 0.25rem;">Lỗi API dịch. Bấm lại Dịch VI để thử lại.</div>`
+            : `<div class="vi-q-box is-loading" style="margin:0.45rem 0 0.25rem;">Đang dịch sang tiếng Việt...</div>`
+        : "";
 
       return `
         <div class="review-item r-${status}">
@@ -1475,15 +1700,40 @@
               <span class="badge badge-choose ${q.choose > 1 ? "multi" : ""}">Đáp án: ${q.answer.split("").join(", ")}</span>
               <span class="badge badge-topic">${statusLabel}</span>
             </div>
-            <button class="btn-tool" data-img="${escHtml(q.image_rel)}" data-imgtitle="${escHtml(q.id)}">${uiIcon("image")}<span>Ảnh gốc</span></button>
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+              <button class="btn-tool ${rOpen ? "active" : ""}" data-tr-rev="${escHtml(rKey)}">${TRANSLATE_SVG}<span>${rLoading ? "Đang dịch..." : rOpen ? "Đã dịch VI" : "Dịch VI"}</span></button>
+              <button class="btn-tool" data-img="${escHtml(q.image_rel)}" data-imgtitle="${escHtml(q.id)}">${uiIcon("image")}<span>Ảnh gốc</span></button>
+            </div>
           </div>
           <div style="font-weight:600;font-size:0.98rem;">${escHtml(q.question)}</div>
+          ${qViHtml}
           ${q.has_figure && q.figure_rel ? `<div class="q-figure" style="margin-top:0.6rem;"><img src="${escHtml(q.figure_rel)}" alt="Biểu đồ" /></div>` : ""}
           <ul class="bank-opts">${optHtml}</ul>
           <div class="exp-body" style="color:var(--text-muted);font-size:0.87rem;"><strong>Giải thích:</strong> ${formatExp(q.explanation)}</div>
         </div>
       `;
     }).join("");
+
+    $("reviewList").querySelectorAll("button[data-tr-rev]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const k = btn.dataset.trRev;
+        const target = items.find(it => viKeyOf(it.q) === k)?.q;
+        if (!target) return;
+        if (viCardOpen.has(k) && !viErrors.has(k)) {
+          viCardOpen.delete(k);
+          renderReviewList(filter);
+          return;
+        }
+        viCardOpen.add(k);
+        viErrors.delete(k);
+        if (!getCachedVi(target)) {
+          translateQuestionVi(target).finally(() => {
+            if (activeViewName() === "result") renderReviewList(filter);
+          });
+        }
+        renderReviewList(filter);
+      });
+    });
 
     $("reviewList").querySelectorAll("button[data-img]").forEach(btn => {
       btn.addEventListener("click", () => openImageModal(btn.dataset.img, btn.dataset.imgtitle));
@@ -1588,15 +1838,70 @@
       ? `${uiIcon("copy")}<span>Chữ</span>`
       : `${uiIcon("image")}<span>Ảnh</span>`;
 
+    const fcViKey = viKeyOf(q);
+    const fcViEntry = viAutoTranslate ? getCachedVi(q) : null;
+    const fcViLoading = viAutoTranslate && !fcViEntry && !viErrors.has(fcViKey);
+    setTranslateBtnState($("btnFcTranslateFront"), { active: viAutoTranslate, loading: fcViLoading });
+    setTranslateBtnState($("btnFcTranslateBack"), { active: viAutoTranslate, loading: fcViLoading });
+
+    if (viAutoTranslate && !fcViEntry && !viErrors.has(fcViKey)) {
+      translateQuestionVi(q)
+        .then(() => {
+          if (fc && fc.queue[fc.idx] && viKeyOf(fc.queue[fc.idx]) === fcViKey && activeViewName() === "flashcard") {
+            renderFlashcard({ skipSync: true });
+          }
+        })
+        .catch(() => {
+          if (fc && fc.queue[fc.idx] && viKeyOf(fc.queue[fc.idx]) === fcViKey && activeViewName() === "flashcard") {
+            renderFlashcard({ skipSync: true });
+          }
+        });
+    } else if (fcViEntry && fc.queue.length > 1) {
+      prefetchViQuestion(fc.queue[(fc.idx + 1) % fc.queue.length]);
+    }
+
     // Front body: IMAGE MODE (default, spoiler-free) vs TEXT MODE (easy select/copy)
+    const imgViBox = $("fcFrontImgViBox");
     if (fcFrontMode === "image") {
       $("fcFrontImageWrap").style.display = "flex";
       $("fcFrontTextWrap").style.display = "none";
       $("fcFrontOrigImg").src = q.front_image_rel || q.image_rel;
+      if (viAutoTranslate) {
+        imgViBox.style.display = "block";
+        if (fcViEntry) {
+          const optRows = Object.keys(q.options).sort().map(k =>
+            `<div><strong>${k}.</strong> ${escHtml(getOptVi(fcViEntry, q.options[k]))}</div>`
+          ).join("");
+          imgViBox.innerHTML = `<div class="vi-fc-q"><span class="vi-tag">VI</span>${escHtml(fcViEntry.q)}</div><div class="vi-fc-opts">${optRows}</div>`;
+        } else if (viErrors.has(fcViKey)) {
+          imgViBox.innerHTML = `<div style="color:var(--err);">Không thể kết nối API dịch. Bấm lại Dịch VI để thử lại.</div>`;
+        } else {
+          imgViBox.innerHTML = `<div style="color:var(--text-muted);font-style:italic;">Đang dịch câu hỏi và đáp án sang tiếng Việt...</div>`;
+        }
+      } else {
+        imgViBox.style.display = "none";
+      }
     } else {
       $("fcFrontImageWrap").style.display = "none";
+      imgViBox.style.display = "none";
       $("fcFrontTextWrap").style.display = "flex";
       $("fcQuestion").textContent = q.question;
+      const fcQVi = $("fcQuestionVi");
+      if (viAutoTranslate) {
+        fcQVi.style.display = "block";
+        if (fcViEntry) {
+          fcQVi.className = "vi-q-box";
+          fcQVi.innerHTML = `<span class="vi-tag">VI</span>${escHtml(fcViEntry.q)}`;
+        } else if (viErrors.has(fcViKey)) {
+          fcQVi.className = "vi-q-box is-error";
+          fcQVi.textContent = "Không thể kết nối API dịch. Bấm lại Dịch VI để thử lại.";
+        } else {
+          fcQVi.className = "vi-q-box is-loading";
+          fcQVi.textContent = "Đang dịch câu hỏi và đáp án sang tiếng Việt...";
+        }
+      } else {
+        fcQVi.style.display = "none";
+      }
       if (q.has_figure && q.figure_rel) {
         $("fcFigureWrap").style.display = "block";
         $("fcFigureImg").src = q.figure_rel;
@@ -1609,9 +1914,10 @@
         optWrap.style.display = "none";
       } else {
         optWrap.style.display = "grid";
-        optWrap.innerHTML = Object.keys(q.options).sort().map(k =>
-          `<div class="fc-opt-chip"><strong>${k}.</strong> ${escHtml(q.options[k])}</div>`
-        ).join("");
+        optWrap.innerHTML = Object.keys(q.options).sort().map(k => {
+          const oVi = fcViEntry ? getOptVi(fcViEntry, q.options[k]) : "";
+          return `<div class="fc-opt-chip"><strong>${k}.</strong> ${escHtml(q.options[k])}${oVi ? `<span class="opt-vi">${escHtml(oVi)}</span>` : ""}</div>`;
+        }).join("");
       }
     }
 
@@ -1629,9 +1935,10 @@
     $("fcBackCid").textContent = q.cid;
     const ansLetters = q.answer.split("");
     $("fcAnswerLetters").textContent = `ĐÁP ÁN ĐÚNG: ${ansLetters.join(", ")}`;
-    $("fcAnswerTexts").innerHTML = ansLetters.map(k =>
-      `<div>✓ <strong>${k}.</strong> ${escHtml(q.options[k])}</div>`
-    ).join("");
+    $("fcAnswerTexts").innerHTML = ansLetters.map(k => {
+      const oVi = fcViEntry ? getOptVi(fcViEntry, q.options[k]) : "";
+      return `<div>✓ <strong>${k}.</strong> ${escHtml(q.options[k])}${oVi ? `<span class="opt-vi">${escHtml(oVi)}</span>` : ""}</div>`;
+    }).join("");
     $("fcExplanation").innerHTML = `<strong>Giải thích:</strong> ${formatExp(q.explanation)}`;
     $("fcAppearBack").innerHTML = uInfo && uInfo.exams
       ? `<strong>Đề có câu này:</strong> ${uInfo.exams.map(escHtml).join(" · ")}`
@@ -1822,7 +2129,41 @@
     bmBtn.classList.toggle("active", isBm);
     bmBtn.innerHTML = `${uiIcon("bookmark")}<span>${isBm ? "Đã lưu" : "Lưu"}</span>`;
 
+    const lViKey = viKeyOf(q);
+    const lViEntry = viAutoTranslate ? getCachedVi(q) : null;
+    const lViLoading = viAutoTranslate && !lViEntry && !viErrors.has(lViKey);
+    setTranslateBtnState($("btnLearnTranslate"), { active: viAutoTranslate, loading: lViLoading });
+
     $("learnQText").textContent = q.question;
+    const lQViBox = $("learnQTextVi");
+    if (viAutoTranslate) {
+      lQViBox.style.display = "block";
+      if (lViEntry) {
+        lQViBox.className = "vi-q-box";
+        lQViBox.innerHTML = `<span class="vi-tag">VI</span>${escHtml(lViEntry.q)}`;
+      } else if (viErrors.has(lViKey)) {
+        lQViBox.className = "vi-q-box is-error";
+        lQViBox.textContent = "Không thể kết nối API dịch. Bấm lại Dịch VI để thử lại.";
+      } else {
+        lQViBox.className = "vi-q-box is-loading";
+        lQViBox.textContent = "Đang dịch câu hỏi và đáp án sang tiếng Việt...";
+        translateQuestionVi(q)
+          .then(() => {
+            if (learn && learn.queue.length && viKeyOf(learn.roundItems[learn.queue[0]].q) === lViKey && activeViewName() === "learn") {
+              renderLearnQuestion({ skipSync: true });
+            }
+          })
+          .catch(() => {
+            if (learn && learn.queue.length && viKeyOf(learn.roundItems[learn.queue[0]].q) === lViKey && activeViewName() === "learn") {
+              renderLearnQuestion({ skipSync: true });
+            }
+          });
+      }
+      if (lViEntry && learn.queue.length > 1) prefetchViQuestion(learn.roundItems[learn.queue[1]].q);
+    } else {
+      lQViBox.style.display = "none";
+    }
+
     if (q.has_figure && q.figure_rel) {
       $("learnFigureWrap").style.display = "block";
       $("learnFigureImg").src = q.figure_rel;
@@ -1841,10 +2182,11 @@
       } else if (isSel) {
         cls += " selected";
       }
+      const oVi = lViEntry ? getOptVi(lViEntry, q.options[k]) : "";
       return `
         <button class="${cls}" data-lopt="${k}" ${learn.checked ? "disabled" : ""}>
           <span class="opt-key">${k}</span>
-          <span class="opt-text">${escHtml(q.options[k])}</span>
+          <span class="opt-text">${escHtml(q.options[k])}${oVi ? `<span class="opt-vi">${escHtml(oVi)}</span>` : ""}</span>
           ${statusTxt ? `<span class="opt-status">${statusTxt}</span>` : ""}
         </button>
       `;
@@ -2049,11 +2391,25 @@
     if (!q) return;
     const ansSet = new Set(q.answer.split(""));
     const isBm = !!progress.bookmarks[q.cid];
-    const optHtml = Object.keys(q.options).sort().map(k => `
+    const cKey = viKeyOf(q);
+    const cOpen = viCardOpen.has(cKey);
+    const cVi = cOpen ? getCachedVi(q) : null;
+    const cLoading = cOpen && !cVi && viPending.has(cKey);
+    const optHtml = Object.keys(q.options).sort().map(k => {
+      const oVi = cVi ? getOptVi(cVi, q.options[k]) : "";
+      return `
       <li class="bank-opt ${ansSet.has(k) ? "is-ans" : ""}">
-        <strong>${k}.</strong> ${highlightText(q.options[k], tokens)}
+        <strong>${k}.</strong> ${highlightText(q.options[k], tokens)}${oVi ? `<span class="opt-vi">${escHtml(oVi)}</span>` : ""}
       </li>
-    `).join("");
+    `;
+    }).join("");
+    const cViHtml = cOpen
+      ? cVi
+        ? `<div class="vi-q-box" style="margin:0.45rem 0 0.25rem;"><span class="vi-tag">VI</span>${escHtml(cVi.q)}</div>`
+        : viErrors.has(cKey)
+          ? `<div class="vi-q-box is-error" style="margin:0.45rem 0 0.25rem;">Lỗi API dịch. Bấm lại Dịch VI để thử lại.</div>`
+          : `<div class="vi-q-box is-loading" style="margin:0.45rem 0 0.25rem;">Đang dịch sang tiếng Việt...</div>`
+      : "";
 
     $("cmdPreviewPane").innerHTML = `
       <div class="q-top-row" style="margin-bottom:0.65rem; padding-bottom:0.55rem;">
@@ -2062,13 +2418,15 @@
           <span class="badge badge-choose ${q.choose > 1 ? "multi" : ""}">Chọn ${q.choose} đáp án</span>
           <span class="badge badge-topic">${escHtml(TOPIC_VI[q.topic] || q.topic)}</span>
         </div>
-        <div style="display:flex;gap:0.35rem;">
+        <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+          <button class="btn-tool ${cOpen ? "active" : ""}" id="btnCmdTranslate">${TRANSLATE_SVG}<span>${cLoading ? "Đang dịch..." : cOpen ? "Đã dịch VI" : "Dịch VI"}</span></button>
           <button class="btn-tool" id="btnCmdCopy">${uiIcon("copy")}<span>Copy</span></button>
           <button class="btn-tool ${isBm ? "active" : ""}" id="btnCmdBm">${uiIcon("bookmark")}<span>${isBm ? "Đã lưu" : "Lưu"}</span></button>
           <button class="btn-tool" id="btnCmdImg">${uiIcon("image")}<span>Ảnh gốc</span></button>
         </div>
       </div>
       <div style="font-weight:700;font-size:1rem;line-height:1.5;">${highlightText(q.question, tokens)}</div>
+      ${cViHtml}
       ${q.has_figure && q.figure_rel ? `<div class="q-figure" style="margin-top:0.65rem;"><img src="${escHtml(q.figure_rel)}" alt="Biểu đồ" style="max-height:200px;" /></div>` : ""}
       <ul class="bank-opts">${optHtml}</ul>
       <div class="explanation-box is-correct" style="margin-top:0.75rem; padding:0.75rem 0.9rem;">
@@ -2078,6 +2436,23 @@
       </div>
     `;
 
+    $("btnCmdTranslate").addEventListener("click", () => {
+      if (viCardOpen.has(cKey) && !viErrors.has(cKey)) {
+        viCardOpen.delete(cKey);
+        renderCmdPreview(q, tokens);
+        return;
+      }
+      viCardOpen.add(cKey);
+      viErrors.delete(cKey);
+      if (!getCachedVi(q)) {
+        translateQuestionVi(q).finally(() => {
+          if (cmdState.open && cmdState.results[cmdState.selectedIdx]?.cid === q.cid) {
+            renderCmdPreview(q, tokens);
+          }
+        });
+      }
+      renderCmdPreview(q, tokens);
+    });
     $("btnCmdCopy").addEventListener("click", () => copyToClipboard(formatQuestionPlainText(q, true), "Đã copy câu hỏi & đáp án!"));
     $("btnCmdBm").addEventListener("click", () => {
       if (progress.bookmarks[q.cid]) delete progress.bookmarks[q.cid];
@@ -2169,11 +2544,25 @@
       const showAns = !hideAll || !!bankState.revealed[q.cid];
       const ansSet = new Set(q.answer.split(""));
       const isBm = !!progress.bookmarks[q.cid];
-      const optHtml = Object.keys(q.options).sort().map(k => `
+      const bKey = viKeyOf(q);
+      const bOpen = viCardOpen.has(bKey);
+      const bVi = bOpen ? getCachedVi(q) : null;
+      const bLoading = bOpen && !bVi && viPending.has(bKey);
+      const optHtml = Object.keys(q.options).sort().map(k => {
+        const oVi = bVi ? getOptVi(bVi, q.options[k]) : "";
+        return `
         <li class="bank-opt ${showAns && ansSet.has(k) ? "is-ans" : ""}">
-          <strong>${k}.</strong> ${escHtml(q.options[k])}
+          <strong>${k}.</strong> ${escHtml(q.options[k])}${oVi ? `<span class="opt-vi">${escHtml(oVi)}</span>` : ""}
         </li>
-      `).join("");
+      `;
+      }).join("");
+      const bViHtml = bOpen
+        ? bVi
+          ? `<div class="vi-q-box" style="margin:0.45rem 0 0.25rem;"><span class="vi-tag">VI</span>${escHtml(bVi.q)}</div>`
+          : viErrors.has(bKey)
+            ? `<div class="vi-q-box is-error" style="margin:0.45rem 0 0.25rem;">Lỗi API dịch. Bấm lại Dịch VI để thử lại.</div>`
+            : `<div class="vi-q-box is-loading" style="margin:0.45rem 0 0.25rem;">Đang dịch sang tiếng Việt...</div>`
+        : "";
 
       return `
         <div class="bank-card">
@@ -2186,12 +2575,14 @@
             </div>
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
               ${hideAll ? `<button class="btn-tool" data-reveal="${q.cid}">${showAns ? "Ẩn đáp án" : "Hiện đáp án"}</button>` : ""}
+              <button class="btn-tool ${bOpen ? "active" : ""}" data-tr-bank="${escHtml(bKey)}">${TRANSLATE_SVG}<span>${bLoading ? "Đang dịch..." : bOpen ? "Đã dịch VI" : "Dịch VI"}</span></button>
               <button class="btn-tool" data-copy-cid="${q.cid}">${uiIcon("copy")}<span>Copy</span></button>
               <button class="btn-tool ${isBm ? "active" : ""}" data-bm="${q.cid}">${uiIcon("bookmark")}<span>${isBm ? "Đã lưu" : "Lưu"}</span></button>
               <button class="btn-tool" data-img="${escHtml(q.image_rel)}" data-imgtitle="${escHtml(q.cid)} · ${escHtml(q.exams[0] || "")}">${uiIcon("image")}<span>Ảnh gốc</span></button>
             </div>
           </div>
           <div style="font-weight:600;font-size:1rem;">${escHtml(q.question)}</div>
+          ${bViHtml}
           ${q.has_figure && q.figure_rel ? `<div class="q-figure" style="margin-top:0.6rem;"><img src="${escHtml(q.figure_rel)}" alt="Biểu đồ" /></div>` : ""}
           <ul class="bank-opts">${optHtml}</ul>
           ${showAns ? `<div class="exp-body" style="font-size:0.88rem;color:var(--text-muted);"><strong>✓ Đáp án: ${q.answer.split("").join(", ")}</strong> — ${formatExp(q.explanation)}</div>` : ""}
@@ -2199,6 +2590,27 @@
         </div>
       `;
     }).join("");
+
+    $("bankList").querySelectorAll("button[data-tr-bank]").forEach(b => {
+      b.addEventListener("click", () => {
+        const k = b.dataset.trBank;
+        const target = uniqueMap.get(k);
+        if (!target) return;
+        if (viCardOpen.has(k) && !viErrors.has(k)) {
+          viCardOpen.delete(k);
+          renderBank({ skipSync: true });
+          return;
+        }
+        viCardOpen.add(k);
+        viErrors.delete(k);
+        if (!getCachedVi(target)) {
+          translateQuestionVi(target).finally(() => {
+            if (activeViewName() === "bank") renderBank({ skipSync: true });
+          });
+        }
+        renderBank({ skipSync: true });
+      });
+    });
 
     $("bankList").querySelectorAll("button[data-reveal]").forEach(b => {
       b.addEventListener("click", () => {
@@ -2507,6 +2919,22 @@
     saveProgress();
     renderCurrentQuestion();
   });
+  function handleMainTranslateClick(q) {
+    if (viAutoTranslate && q && viErrors.has(viKeyOf(q))) {
+      viErrors.delete(viKeyOf(q));
+      const v = activeViewName();
+      if (v === "quiz" && session) renderCurrentQuestion({ skipSync: true });
+      else if (v === "flashcard" && fc) renderFlashcard({ skipSync: true });
+      else if (v === "learn" && learn) renderLearnQuestion({ skipSync: true });
+      return;
+    }
+    toggleAutoTranslateVi();
+  }
+
+  $("btnQuizTranslate").addEventListener("click", () => {
+    const q = session ? session.questions[session.index] : null;
+    handleMainTranslateClick(q);
+  });
   $("btnViewImage").addEventListener("click", () => {
     const q = session.questions[session.index];
     openImageModal(q.image_rel, q.exam_title ? `${q.exam_title} — Câu ${q.q_num}` : q.cid);
@@ -2531,8 +2959,16 @@
     if (!fc || !fc.queue.length) return;
     copyToClipboard(formatQuestionPlainText(fc.queue[fc.idx], true), "Đã copy đáp án & giải thích!");
   });
+  const onFcTranslateClick = (e) => {
+    e.stopPropagation();
+    const q = fc && fc.queue.length ? fc.queue[fc.idx] : null;
+    handleMainTranslateClick(q);
+  };
+  $("btnFcTranslateFront").addEventListener("click", onFcTranslateClick);
+  $("btnFcTranslateBack").addEventListener("click", onFcTranslateClick);
   // Prevent accidental flip when clicking/dragging inside text copy zones!
   $("fcFrontTextWrap").addEventListener("click", (e) => e.stopPropagation());
+  $("fcFrontImgViBox").addEventListener("click", (e) => e.stopPropagation());
   $("fcBackCopyZone").addEventListener("click", (e) => e.stopPropagation());
 
   $("fcHideOpts").addEventListener("change", () => { renderFlashcard(); });
@@ -2581,6 +3017,10 @@
   $("btnLearnStartNew").addEventListener("click", () => { initLearnPool($("learnSourceSelect").value); closeMobileDrawer(); });
   $("btnLearnCheck").addEventListener("click", checkLearnAnswer);
   $("btnLearnContinue").addEventListener("click", advanceLearnQueue);
+  $("btnLearnTranslate").addEventListener("click", () => {
+    const q = learn && learn.queue.length ? learn.roundItems[learn.queue[0]].q : null;
+    handleMainTranslateClick(q);
+  });
   $("btnLearnBookmark").addEventListener("click", () => {
     if (!learn || !learn.queue.length) return;
     const q = learn.roundItems[learn.queue[0]].q;
@@ -2713,6 +3153,9 @@
       } else if (key === "i") {
         e.preventDefault();
         $("btnViewImage").click();
+      } else if (key === "v") {
+        e.preventDefault();
+        $("btnQuizTranslate").click();
       }
       return;
     }
@@ -2725,6 +3168,7 @@
       else if (e.key === "ArrowLeft") { e.preventDefault(); $("btnFcPrev").click(); }
       else if (e.key === "ArrowRight") { e.preventDefault(); $("btnFcNext").click(); }
       else if (key === "i") { e.preventDefault(); $("btnFcImageFront").click(); }
+      else if (key === "v") { e.preventDefault(); $("btnFcTranslateFront").click(); }
       return;
     }
 
@@ -2740,6 +3184,9 @@
       } else if (key === "i") {
         e.preventDefault();
         $("btnLearnImage").click();
+      } else if (key === "v") {
+        e.preventDefault();
+        $("btnLearnTranslate").click();
       }
     }
   });

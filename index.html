@@ -43,7 +43,7 @@
   <link rel="apple-touch-icon-precomposed" sizes="180x180" href="icons/apple-touch-icon.png?v=3" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=3" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3" />
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
 </head>
 <body>
   <!-- ==================== GLOBAL LIQUID GLASS TOPBAR ==================== -->
@@ -312,10 +312,14 @@
                   <span class="badge badge-topic" id="qTopicBadge">Chuyên đề</span>
                   <span class="badge badge-topic" id="qAppearBadge" style="display:none;"></span>
                 </div>
-                <button class="btn-tool" id="btnViewImage"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png?v=2" alt="" /><span>Ảnh gốc</span></button>
+                <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                  <button class="btn-tool" id="btnQuizTranslate" title="Dịch câu hỏi &amp; đáp án sang tiếng Việt (Phím V)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg><span>Dịch VI</span></button>
+                  <button class="btn-tool" id="btnViewImage"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png?v=2" alt="" /><span>Ảnh gốc</span></button>
+                </div>
               </div>
 
               <div class="q-text" id="qText"></div>
+              <div class="vi-q-box" id="qTextVi" style="display:none;"></div>
 
               <div class="q-figure" id="qFigureWrap" style="display:none;">
                 <img id="qFigureImg" alt="Biểu đồ" />
@@ -393,6 +397,7 @@
                     <span class="badge badge-topic" id="fcAppearFront"></span>
                   </div>
                   <div class="fc-head-tools">
+                    <button class="btn-tool" id="btnFcTranslateFront" title="Dịch sang tiếng Việt (Phím V)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg><span>Dịch VI</span></button>
                     <button class="btn-tool" id="btnFcSwitchMode"><img class="ui-ic ui-ic-sm" src="icons/ui/copy.png?v=2" alt="" /><span>Chữ</span></button>
                     <button class="btn-tool" id="btnFcCopyFront"><img class="ui-ic ui-ic-sm" src="icons/ui/copy.png?v=2" alt="" /><span>Copy</span></button>
                     <button class="btn-tool" id="btnFcBookmark"><img class="ui-ic ui-ic-sm" src="icons/ui/bookmark.png?v=2" alt="" /><span>Lưu</span></button>
@@ -404,9 +409,11 @@
                   <div class="fc-front-img-wrap" id="fcFrontImageWrap">
                     <img id="fcFrontOrigImg" alt="Ảnh câu hỏi" />
                   </div>
+                  <div class="vi-fc-img-box" id="fcFrontImgViBox" style="display:none;"></div>
 
                   <div class="fc-text-copy-zone" id="fcFrontTextWrap" style="display:none;">
                     <div class="fc-question" id="fcQuestion"></div>
+                    <div class="vi-q-box" id="fcQuestionVi" style="display:none; margin:0;"></div>
                     <div class="q-figure" id="fcFigureWrap" style="display:none; margin:0.65rem 0;">
                       <img id="fcFigureImg" alt="Biểu đồ" />
                     </div>
@@ -423,6 +430,7 @@
                     <span class="badge badge-topic" id="fcBackCid">Q001</span>
                   </div>
                   <div class="fc-head-tools">
+                    <button class="btn-tool" id="btnFcTranslateBack" title="Dịch đáp án sang tiếng Việt (Phím V)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg><span>Dịch VI</span></button>
                     <button class="btn-tool" id="btnFcCopyBack"><img class="ui-ic ui-ic-sm" src="icons/ui/copy.png?v=2" alt="" /><span>Copy</span></button>
                     <button class="btn-tool" id="btnFcImageBack"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png?v=2" alt="" /><span>Ảnh gốc</span></button>
                   </div>
@@ -504,13 +512,15 @@
               <span class="badge badge-choose" id="learnChooseBadge">Chọn 1 đáp án</span>
               <span class="badge badge-topic" id="learnTopicBadge">Topic</span>
             </div>
-            <div style="display:flex; gap:0.4rem;">
+            <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+              <button class="btn-tool" id="btnLearnTranslate" title="Dịch câu hỏi &amp; đáp án sang tiếng Việt (Phím V)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg><span>Dịch VI</span></button>
               <button class="btn-tool" id="btnLearnBookmark"><img class="ui-ic ui-ic-sm" src="icons/ui/bookmark.png?v=2" alt="" /><span>Lưu</span></button>
               <button class="btn-tool" id="btnLearnImage"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png?v=2" alt="" /><span>Ảnh gốc</span></button>
             </div>
           </div>
 
           <div class="q-text" id="learnQText"></div>
+          <div class="vi-q-box" id="learnQTextVi" style="display:none;"></div>
           <div class="q-figure" id="learnFigureWrap" style="display:none;">
             <img id="learnFigureImg" alt="Biểu đồ" />
           </div>
@@ -705,6 +715,6 @@
   <div class="copy-toast" id="copyToast" role="status" aria-live="polite"></div>
 
   <script src="quiz_data.js"></script>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
