@@ -1429,16 +1429,18 @@ body.fc-focus-mode .fc-face-body {
   justify-content: flex-start;
 }
 body.fc-focus-mode .fc-front-img-wrap {
+  position: relative;
   flex: 1 1 0;
-  min-height: 0;
-  height: 100%;
+  min-height: 120px;
   width: 100%;
-  padding: clamp(2px, 0.6dvh, 6px);
+  padding: 0;
 }
 body.fc-focus-mode .fc-front-img-wrap img {
-  width: 100%;
-  height: 100%;
-  max-height: 100%;
+  position: absolute;
+  inset: 4px;
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
+  max-height: none;
   object-fit: contain;
 }
 body.fc-focus-mode .fc-text-copy-zone,
@@ -2405,12 +2407,13 @@ body.fc-focus-mode .fc-actions-bar {
     min-height: 0;
     grid-template-rows: 100%;
   }
-  .fc-face {
+  .fc-face,
+  body.fc-focus-mode .fc-face {
     height: 100%;
     min-height: 0;
     overflow: hidden;
     border-radius: 16px;
-    padding: clamp(5px, 1.4dvh, 10px) clamp(8px, 1.5vw, 14px);
+    padding: clamp(4px, 1.3dvh, 10px) clamp(8px, 1.5vw, 14px);
     gap: clamp(3px, 0.9dvh, 7px);
   }
 
@@ -2466,18 +2469,22 @@ body.fc-focus-mode .fc-actions-bar {
     justify-content: flex-start;
     gap: clamp(4px, 1dvh, 8px);
   }
-  .fc-front-img-wrap {
+  .fc-front-img-wrap,
+  body.fc-focus-mode .fc-front-img-wrap {
+    position: relative;
     flex: 1 1 0;
-    min-height: 0;
-    height: 100%;
+    min-height: 100px;
     width: 100%;
-    padding: 2px;
+    padding: 0;
     border-radius: 10px;
   }
-  .fc-front-img-wrap img {
-    width: 100%;
-    height: 100%;
-    max-height: 100%;
+  .fc-front-img-wrap img,
+  body.fc-focus-mode .fc-front-img-wrap img {
+    position: absolute;
+    inset: 2px;
+    width: calc(100% - 4px);
+    height: calc(100% - 4px);
+    max-height: none;
     object-fit: contain;
     border-radius: 7px;
   }
@@ -2506,7 +2513,8 @@ body.fc-focus-mode .fc-actions-bar {
   .fc-opt-chip { padding: 0.38rem 0.6rem; font-size: 0.8rem; }
 
   /* Single-row bottom action buttons: compact when short, larger when taller */
-  .fc-actions-bar {
+  .fc-actions-bar,
+  body.fc-focus-mode .fc-actions-bar {
     flex-shrink: 0;
     margin-top: clamp(4px, 1.3dvh, 10px);
     display: flex;
@@ -2515,7 +2523,8 @@ body.fc-focus-mode .fc-actions-bar {
     justify-content: center;
     gap: clamp(4px, 1vw, 9px);
   }
-  .fc-actions-bar .btn {
+  .fc-actions-bar .btn,
+  body.fc-focus-mode .fc-actions-bar .btn {
     padding: clamp(0.28rem, 1.35dvh, 0.54rem) clamp(0.55rem, 1.9vw, 1.1rem);
     font-size: clamp(0.72rem, 2.3dvh, 0.88rem);
     line-height: 1.15;
@@ -2551,6 +2560,8 @@ body.fc-focus-mode .fc-actions-bar {
 @media (orientation: landscape) and (max-height: 410px) {
   /* Ultra-compact height safeguard (e.g. 360px Android / 375px iPhone SE landscape) */
   .fc-progress-row { display: none; }
-  .fc-face { padding: 4px 8px; gap: 3px; }
-  .fc-actions-bar { margin-top: 4px; }
+  .fc-face,
+  body.fc-focus-mode .fc-face { padding: 4px 8px; gap: 3px; }
+  .fc-actions-bar,
+  body.fc-focus-mode .fc-actions-bar { margin-top: 4px; }
 }
