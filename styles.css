@@ -319,11 +319,11 @@ mark {
   border: 1px solid var(--border);
   border-top: 4px solid var(--primary);
   border-radius: 14px;
-  padding: 1.5rem 1.75rem;
+  padding: 1.25rem 1.5rem;
   box-shadow: var(--shadow);
   display: grid;
-  grid-template-columns: 1.65fr 1fr;
-  gap: 1.45rem;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 1.35rem;
   align-items: center;
 }
 .hero-pill {
@@ -336,10 +336,8 @@ mark {
   background: var(--primary-soft);
   padding: 0.25rem 0.7rem;
   border-radius: 999px;
-  margin-bottom: 0.65rem;
 }
-.hero-card h1 { margin: 0 0 0.45rem; font-size: 1.7rem; line-height: 1.2; letter-spacing: -0.02em; }
-.hero-desc { margin: 0 0 1.15rem; color: var(--text-muted); font-size: 0.93rem; }
+.hero-card h1 { margin: 0 0 0.85rem; font-size: 1.65rem; line-height: 1.2; letter-spacing: -0.02em; }
 .hero-cta { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .hero-cta .btn-lg { padding: 0.6rem 0.92rem; font-size: 0.87rem; }
 
@@ -368,11 +366,11 @@ mark {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 0.6rem;
+  gap: 0.5rem;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 1rem 1.05rem;
+  padding: 0.88rem 1rem;
   cursor: pointer;
   text-align: left;
   transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s;

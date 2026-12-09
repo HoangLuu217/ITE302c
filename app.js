@@ -704,26 +704,26 @@
     $("heroStats").innerHTML = `
       <div class="stat-box">
         <div class="stat-val primary">${DATA.meta.total_exams} đề · ${DATA.meta.total_exam_questions}</div>
-        <div class="stat-label">Tổng câu hỏi gốc (SP24 → SU26)</div>
+        <div class="stat-label">Đề thi thật</div>
       </div>
       <div class="stat-box">
         <div class="stat-val">${totalUnique} câu</div>
-        <div class="stat-label">Ngân hàng duy nhất đã lọc trùng</div>
+        <div class="stat-label">Câu duy nhất</div>
       </div>
       <div class="stat-box">
         <div class="stat-val green">${masteredCnt}/${totalUnique} (${pctMastered}%)</div>
-        <div class="stat-label">Tiến độ đã thuộc của bạn</div>
+        <div class="stat-label">Đã thuộc</div>
       </div>
       <div class="stat-box">
         <div class="stat-val red">${hotCnt} câu</div>
-        <div class="stat-label">Hay ra thi (lặp lại ≥ 3 đề)</div>
+        <div class="stat-label">Hay ra thi (≥3 đề)</div>
       </div>
     `;
 
-    $("hotCountText").textContent = `${hotCnt} câu xác suất cao`;
-    $("mistakesCountText").textContent = mistakesCnt > 0 ? `${mistakesCnt} câu cần ôn lại` : "Chưa có câu sai nào";
-    $("bookmarksCountText").textContent = bookmarksCnt > 0 ? `${bookmarksCnt} câu đã lưu` : "Chưa lưu câu nào";
-    $("multiCountText").textContent = `${multiCnt} câu chọn 2–3 đáp án`;
+    $("hotCountText").textContent = `${hotCnt} câu`;
+    $("mistakesCountText").textContent = `${mistakesCnt} câu`;
+    $("bookmarksCountText").textContent = `${bookmarksCnt} câu`;
+    $("multiCountText").textContent = `${multiCnt} câu`;
 
     $("examsGrid").innerHTML = DATA.exams.map(ex => {
       const isRE = ex.title.includes(" - RE");
@@ -739,12 +739,12 @@
               ${badgeHtml}
             </div>
             <div class="exam-title">${escHtml(ex.title)}</div>
-            <div class="exam-meta">60 câu hỏi${ex.code ? " · " + escHtml(ex.code) : ""}${ex.date ? " · " + escHtml(ex.date) : ""}</div>
+            <div class="exam-meta">60 câu${ex.date ? " · " + escHtml(ex.date) : ""}</div>
           </div>
           <div class="exam-actions">
             <button class="btn btn-secondary btn-sm" data-exam="${ex.slug}" data-mode="practice">📖 Ôn tập</button>
             <button class="btn btn-primary btn-sm" data-exam="${ex.slug}" data-mode="exam">🖥️ Thi 60'</button>
-            <button class="btn btn-outline btn-sm" data-exam-fc="${ex.slug}" title="Mở Flashcard 3D cho đề này">🃏</button>
+            <button class="btn btn-outline btn-sm" data-exam-fc="${ex.slug}" title="Flashcard 3D">🃏</button>
           </div>
         </div>
       `;
@@ -790,13 +790,10 @@
         const pct = Math.round((done / qs.length) * 100);
         return `
           <div class="topic-card">
-            <div>
-              <div class="topic-name">${escHtml(TOPIC_VI[topic] || topic)}</div>
-              <div class="exam-meta" style="margin-top:2px;">${escHtml(topic)}</div>
-            </div>
+            <div class="topic-name">${escHtml(TOPIC_VI[topic] || topic)}</div>
             <div>
               <div class="topic-bar-row">
-                <span><strong>${qs.length}</strong> câu hỏi</span>
+                <span><strong>${qs.length}</strong> câu</span>
                 <span>Đã thuộc: ${done}/${qs.length} (${pct}%)</span>
               </div>
               <div class="mini-progress"><span style="width:${pct}%"></span></div>
@@ -867,8 +864,8 @@
     modeBadge.classList.toggle("exam", session.mode === "exam");
 
     $("quizTitle").textContent = session.title;
-    $("quizMeta").textContent = session.code ? `${session.code} · ${session.questions.length} câu` : `${session.questions.length} câu hỏi`;
-    $("eosProgressLabel").textContent = `There are ${session.questions.length} questions, and your progress of answering is`;
+    $("quizMeta").textContent = `${session.questions.length} câu`;
+    $("eosProgressLabel").textContent = "Tiến độ:";
 
     if (session.mode === "exam" && session.durationMin > 0) {
       $("quizTimer").style.display = "inline-flex";
@@ -1449,14 +1446,14 @@
 
     const q = fc.queue[fc.idx];
     const pct = Math.round((fc.knownCount / totalInit) * 100);
-    $("fcCounterText").textContent = `Thẻ ${fc.idx + 1} / ${fc.queue.length} còn lại (Gốc ${totalInit} thẻ)`;
-    $("fcStatsText").textContent = `Đã nhớ: ${fc.knownCount}/${totalInit} · Lượt ôn lại: ${fc.reviewCount}`;
+    $("fcCounterText").textContent = `Thẻ ${fc.idx + 1} / ${fc.queue.length}`;
+    $("fcStatsText").textContent = `Đã nhớ: ${fc.knownCount}/${totalInit} · Ôn lại: ${fc.reviewCount}`;
     $("fcProgressFill").style.width = `${pct}%`;
 
     $("fcCard").classList.toggle("flipped", fc.flipped);
 
     // Front face header
-    $("fcFrontBadge").textContent = q.q_num ? `MẶT TRƯỚC · Câu #${q.q_num}` : `MẶT TRƯỚC · ${q.cid}`;
+    $("fcFrontBadge").textContent = q.q_num ? `Câu #${q.q_num}` : q.cid;
     const fcCh = $("fcChooseBadge");
     fcCh.textContent = q.choose > 1 ? `Chọn ${q.choose} đáp án` : "Chọn 1 đáp án";
     fcCh.classList.toggle("multi", q.choose > 1);
@@ -1497,7 +1494,14 @@
     }
 
     const uInfo = uniqueMap.get(q.cid);
-    $("fcAppearFront").textContent = uInfo ? `Xuất hiện ${uInfo.appearances} đề` : "";
+    const appFront = $("fcAppearFront");
+    if (uInfo && uInfo.appearances >= 2) {
+      appFront.textContent = `Ra thi ${uInfo.appearances} đề`;
+      appFront.style.display = "inline-block";
+    } else {
+      appFront.textContent = "";
+      appFront.style.display = "none";
+    }
 
     // Back face
     $("fcBackCid").textContent = q.cid;
@@ -1625,9 +1629,9 @@
 
     const totalRounds = Math.max(1, Math.ceil(learn.pool.length / learn.chunkSize));
     $("learnRoundTitle").textContent = `Chặng ${learn.roundNum}/${totalRounds} · ${learn.label} (${tot} câu)`;
-    $("learnCntNew").textContent = `Chưa học (0/2): ${c0}`;
-    $("learnCntMid").textContent = `Đang học (1/2): ${c1}`;
-    $("learnCntDone").textContent = `Đã thuộc (2/2): ${c2}`;
+    $("learnCntNew").textContent = `Chưa học: ${c0}`;
+    $("learnCntMid").textContent = `Đang học: ${c1}`;
+    $("learnCntDone").textContent = `Đã thuộc: ${c2}`;
     $("learnBarDone").style.width = `${(c2 / tot) * 100}%`;
     $("learnBarMid").style.width = `${(c1 / tot) * 100}%`;
   }
@@ -1678,13 +1682,13 @@
     const sp = $("learnStreakPill");
     if (item.missedCount > 0 && item.streak === 0) {
       sp.className = "streak-pill streak-retry";
-      sp.textContent = `🔁 Ôn lại câu vừa sai (0/2)`;
+      sp.textContent = `🔁 Ôn lại (0/2)`;
     } else if (item.streak === 1) {
       sp.className = "streak-pill streak-1";
-      sp.textContent = `⚡ Chuỗi đúng: 1/2 — Đúng thêm 1 lần để thuộc!`;
+      sp.textContent = `⚡ Chuỗi: 1/2`;
     } else {
       sp.className = "streak-pill streak-0";
-      sp.textContent = `Chuỗi đúng: 0/2`;
+      sp.textContent = `Chuỗi: 0/2`;
     }
 
     const chB = $("learnChooseBadge");
