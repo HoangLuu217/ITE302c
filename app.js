@@ -73,12 +73,15 @@
   let mobileDrawerOpen = false;
   const MOBILE_MQ = window.matchMedia("(max-width: 960px)");
   const MOBILE_CONTEXT_MAP = {
-    home:      { elId: "homeOptionsBar",  hostId: "homeOptionsHost",  title: "⚙️ Tùy chọn làm đề EOS" },
-    flashcard: { elId: "fcToolbar",       hostId: "fcToolbarHost",    title: "🃏 Chọn bộ & Tùy chọn Flashcard" },
-    learn:     { elId: "learnToolbar",    hostId: "learnToolbarHost", title: "🧠 Chọn bộ & Chặng Learn" },
-    bank:      { elId: "bankFilterGroup", hostId: "bankFilterHost",   title: "🔍 Bộ lọc Tra cứu (404)" },
-    quiz:      { elId: "eosPaletteBox",   hostId: "eosPaletteHost",   title: "📋 Bảng câu hỏi EOS" },
+    home:      { elId: "homeOptionsBar",  hostId: "homeOptionsHost",  title: "Tùy chọn" },
+    flashcard: { elId: "fcToolbar",       hostId: "fcToolbarHost",    title: "Flashcard" },
+    learn:     { elId: "learnToolbar",    hostId: "learnToolbarHost", title: "Learn" },
+    bank:      { elId: "bankFilterGroup", hostId: "bankFilterHost",   title: "Bộ lọc" },
+    quiz:      { elId: "eosPaletteBox",   hostId: "eosPaletteHost",   title: "Bảng câu hỏi" },
   };
+  function uiIcon(name, size = "sm") {
+    return `<img class="ui-ic ui-ic-${size}" src="icons/ui/${name}.png" alt="" />`;
+  }
 
   // ==================== SESSION PERSISTENCE (F5-PROOF) ====================
   function serializeQuiz() {
@@ -486,7 +489,9 @@
     }
     const fcQuick = $("btnFcMobileQuickMode");
     if (fcQuick) {
-      fcQuick.textContent = fcFrontMode === "image" ? "📝 Chữ" : "🖼️ Ảnh";
+      fcQuick.innerHTML = fcFrontMode === "image"
+        ? `${uiIcon("copy")}<span>Chữ</span>`
+        : `${uiIcon("image")}<span>Ảnh</span>`;
     }
 
     // Learn slim bar
@@ -596,12 +601,12 @@
 
   // ==================== THEME ====================
   function syncThemeButtons(theme) {
-    $("btnTheme").textContent = theme === "dark" ? "☀️" : "🌙";
-    const dBtn = $("btnDrawerTheme");
-    if (dBtn) dBtn.textContent = theme === "dark" ? "☀️ Sáng" : "🌙 Tối";
+    const lbl = $("drawerThemeLabel");
+    if (lbl) lbl.textContent = theme === "dark" ? "Sáng" : "Tối";
+    $("btnTheme").title = theme === "dark" ? "Chuyển sang Trắng Liquid Glass" : "Chuyển sang Đen Liquid Glass";
   }
   function initTheme() {
-    const saved = localStorage.getItem(THEME_KEY) || "light";
+    const saved = localStorage.getItem(THEME_KEY) || "dark";
     document.documentElement.setAttribute("data-theme", saved);
     syncThemeButtons(saved);
   }
@@ -625,19 +630,19 @@
       const done = session.mode === "practice"
         ? Object.keys(session.checked).length
         : Object.values(session.answers).filter(s => s && s.size > 0).length;
-      const timerPart = session.mode === "exam" ? ` · ⏱️ ${formatTime(session.timeLeftSec)}` : "";
+      const timerPart = session.mode === "exam" ? ` · ${formatTime(session.timeLeftSec)}` : "";
       chips.push(`
         <div class="resume-chip" data-resume="quiz">
-          <span>🖥️ ${escHtml(session.title)} — Câu ${session.index + 1}/${session.questions.length} (Đã làm ${done}${timerPart})</span>
-          <span class="resume-chip-close" data-dismiss="quiz" title="Đóng phiên này">✕</span>
+          ${uiIcon("exam")}<span>${escHtml(session.title)} — Câu ${session.index + 1}/${session.questions.length} (${done}${timerPart})</span>
+          <span class="resume-chip-close" data-dismiss="quiz" title="Đóng">✕</span>
         </div>
       `);
     }
     if (fc && fc.queue.length > 0 && (fc.idx > 0 || fc.knownCount > 0 || fc.reviewCount > 0)) {
       chips.push(`
         <div class="resume-chip" data-resume="flashcard">
-          <span>🃏 Flashcard 3D — Thẻ ${fc.idx + 1}/${fc.queue.length} (Đã nhớ ${fc.knownCount}/${fc.allCards.length})</span>
-          <span class="resume-chip-close" data-dismiss="flashcard" title="Đóng phiên này">✕</span>
+          ${uiIcon("flashcard")}<span>Flashcard — Thẻ ${fc.idx + 1}/${fc.queue.length} (${fc.knownCount}/${fc.allCards.length})</span>
+          <span class="resume-chip-close" data-dismiss="flashcard" title="Đóng">✕</span>
         </div>
       `);
     }
@@ -646,8 +651,8 @@
       if (done > 0 || learn.roundNum > 1 || learn.roundMistakes > 0 || learn.roundItems.some(it => it.streak > 0)) {
         chips.push(`
           <div class="resume-chip" data-resume="learn">
-            <span>🧠 Learn Chặng ${learn.roundNum} — Thuộc ${done}/${learn.roundItems.length} câu</span>
-            <span class="resume-chip-close" data-dismiss="learn" title="Đóng phiên này">✕</span>
+            ${uiIcon("learn")}<span>Learn Chặng ${learn.roundNum} — ${done}/${learn.roundItems.length}</span>
+            <span class="resume-chip-close" data-dismiss="learn" title="Đóng">✕</span>
           </div>
         `);
       }
@@ -660,7 +665,7 @@
 
     strip.style.display = "flex";
     strip.innerHTML = `
-      <span class="resume-label">▶ Tiếp tục học dở:</span>
+      <span class="resume-label">Tiếp tục:</span>
       <div class="resume-chips">${chips.join("")}</div>
     `;
 
@@ -742,9 +747,9 @@
             <div class="exam-meta">60 câu${ex.date ? " · " + escHtml(ex.date) : ""}</div>
           </div>
           <div class="exam-actions">
-            <button class="btn btn-secondary btn-sm" data-exam="${ex.slug}" data-mode="practice">📖 Ôn tập</button>
-            <button class="btn btn-primary btn-sm" data-exam="${ex.slug}" data-mode="exam">🖥️ Thi 60'</button>
-            <button class="btn btn-outline btn-sm" data-exam-fc="${ex.slug}" title="Flashcard 3D">🃏</button>
+            <button class="btn btn-secondary btn-sm" data-exam="${ex.slug}" data-mode="practice">${uiIcon("book")}<span>Ôn tập</span></button>
+            <button class="btn btn-primary btn-sm" data-exam="${ex.slug}" data-mode="exam">${uiIcon("exam")}<span>Thi 60'</span></button>
+            <button class="btn btn-outline btn-sm" data-exam-fc="${ex.slug}" title="Flashcard">${uiIcon("flashcard")}</button>
           </div>
         </div>
       `;
@@ -799,9 +804,9 @@
               <div class="mini-progress"><span style="width:${pct}%"></span></div>
             </div>
             <div class="topic-actions">
-              <button class="btn btn-secondary btn-xs" data-t-practice="${escHtml(topic)}">📖 Ôn EOS</button>
-              <button class="btn btn-primary btn-xs" data-t-learn="${escHtml(topic)}">🧠 Learn</button>
-              <button class="btn btn-outline btn-xs" data-t-fc="${escHtml(topic)}">🃏 Thẻ 3D</button>
+              <button class="btn btn-secondary btn-xs" data-t-practice="${escHtml(topic)}">${uiIcon("book")}<span>Ôn tập</span></button>
+              <button class="btn btn-primary btn-xs" data-t-learn="${escHtml(topic)}">${uiIcon("learn")}<span>Learn</span></button>
+              <button class="btn btn-outline btn-xs" data-t-fc="${escHtml(topic)}">${uiIcon("flashcard")}<span>Thẻ</span></button>
             </div>
           </div>
         `;
@@ -1009,12 +1014,12 @@
 
     const flagBtn = $("btnToggleFlag");
     flagBtn.classList.toggle("active", !!session.flags[idx]);
-    flagBtn.textContent = session.flags[idx] ? "🚩 Đã Flag" : "🚩 Flag";
+    flagBtn.textContent = session.flags[idx] ? "Đã gắn cờ" : "Gắn cờ";
 
     const bmBtn = $("btnToggleBookmark");
     const isBm = !!progress.bookmarks[q.cid];
     bmBtn.classList.toggle("active", isBm);
-    bmBtn.textContent = isBm ? "⭐ Đã lưu" : "☆ Đánh dấu";
+    bmBtn.innerHTML = `${uiIcon("bookmark")}<span>${isBm ? "Đã lưu" : "Lưu"}</span>`;
 
     $("qNumberBadge").textContent = q.q_num ? `Question ${idx + 1} / ${total} (Gốc #${q.q_num})` : `Question ${idx + 1} / ${total} (${q.cid})`;
     $("qTopicBadge").textContent = TOPIC_VI[q.topic] || q.topic;
@@ -1077,8 +1082,8 @@
       expBox.style.display = "block";
       expBox.className = `explanation-box ${ok ? "is-correct" : "is-wrong"}`;
       $("expHeader").textContent = ok
-        ? `✅ Chính xác! Đáp án đúng: ${q.answer.split("").join(", ")}`
-        : `❌ Chưa chính xác! Đáp án đúng là: ${q.answer.split("").join(", ")}`;
+        ? `✓ Chính xác — Đáp án: ${q.answer.split("").join(", ")}`
+        : `✗ Chưa đúng — Đáp án: ${q.answer.split("").join(", ")}`;
       $("expBody").innerHTML = formatExp(q.explanation);
       if (uInfo && uInfo.exams && uInfo.exams.length) {
         $("expAppearances").innerHTML = `<strong>Xuất hiện trong ${uInfo.appearances} đề:</strong> ${uInfo.exams.map(escHtml).join(" · ")}`;
@@ -1090,7 +1095,7 @@
     }
 
     $("btnPrevQ").disabled = idx === 0;
-    $("btnNextQ").textContent = idx === total - 1 ? "Finish ✓" : "Next ▶";
+    $("btnNextQ").textContent = idx === total - 1 ? "Nộp bài ✓" : "Tiếp →";
 
     renderPalette();
     updateMobileSlimBars();
@@ -1175,10 +1180,10 @@
     const unanswered = total - answered;
     $("finishModalSummary").innerHTML = `
       <div>Bài làm: <strong>${escHtml(session.title)}</strong></div>
-      <div style="margin-top:0.45rem;">
-        • Đã trả lời: <strong style="color:var(--primary);">${answered}/${total}</strong> câu<br/>
-        • Chưa trả lời: <strong style="color:${unanswered > 0 ? "var(--red)" : "var(--green)"};">${unanswered}</strong> câu<br/>
-        • Đang cắm cờ (Flag): <strong style="color:var(--amber);">${flagged}</strong> câu
+      <div style="margin-top:0.5rem;">
+        • Đã trả lời: <strong>${answered}/${total}</strong> câu<br/>
+        • Chưa trả lời: <strong>${unanswered}</strong> câu<br/>
+        • Đang gắn cờ: <strong>${flagged}</strong> câu
       </div>
     `;
     $("chkConfirmFinish").checked = false;
@@ -1257,16 +1262,16 @@
         <div class="result-pct">${pct}% (${score}/${total})</div>
       </div>
       <div class="result-summary">
-        <div class="hero-pill" style="margin-bottom:0.35rem;">${passed ? "🎉 ĐẠT YÊU CẦU FE (≥ 5.0 / 10)" : "📌 CHƯA ĐẠT (< 5.0 / 10) — CẦN ÔN THÊM"}</div>
+        <div class="hero-pill" style="margin-bottom:0.4rem;">${passed ? "✓ ĐẠT (≥ 5.0 / 10)" : "✗ CHƯA ĐẠT (< 5.0 / 10)"}</div>
         <h2>${escHtml(session.title)}</h2>
         <div class="exam-meta">
-          Đúng <strong>${score}</strong> · Sai/Bỏ trống <strong>${total - score}</strong> · Thời gian làm: <strong>${formatTime(durationSec)}</strong>${autoTimeout ? " (Hết giờ tự động nộp)" : ""}
+          Đúng <strong>${score}</strong> · Sai/Bỏ trống <strong>${total - score}</strong> · Thời gian: <strong>${formatTime(durationSec)}</strong>${autoTimeout ? " (Hết giờ)" : ""}
         </div>
         <div class="result-actions">
-          ${wrongQuestions.length > 0 ? `<button class="btn btn-primary" id="btnRetryWrongLearn">🧠 Học lại ${wrongQuestions.length} câu sai (Learn)</button>` : ""}
-          ${wrongQuestions.length > 0 ? `<button class="btn btn-secondary" id="btnRetryWrong">🔁 Ôn EOS ${wrongQuestions.length} câu sai</button>` : ""}
-          <button class="btn btn-outline" id="btnRetrySame">↻ Làm lại bài này</button>
-          <button class="btn btn-ghost" id="btnBackHomeResult">🏠 Về trang chủ</button>
+          ${wrongQuestions.length > 0 ? `<button class="btn btn-primary" id="btnRetryWrongLearn">${uiIcon("learn")}<span>Learn ${wrongQuestions.length} câu sai</span></button>` : ""}
+          ${wrongQuestions.length > 0 ? `<button class="btn btn-secondary" id="btnRetryWrong">${uiIcon("shuffle")}<span>Ôn ${wrongQuestions.length} câu sai</span></button>` : ""}
+          <button class="btn btn-outline" id="btnRetrySame">↻ Làm lại</button>
+          <button class="btn btn-ghost" id="btnBackHomeResult">${uiIcon("home")}<span>Trang chủ</span></button>
         </div>
       </div>
     `;
@@ -1330,7 +1335,7 @@
     });
 
     if (items.length === 0) {
-      $("reviewList").innerHTML = `<div class="empty-state">Không có câu hỏi nào khớp bộ lọc này 🎉</div>`;
+      $("reviewList").innerHTML = `<div class="empty-state">Không có câu hỏi nào khớp bộ lọc này.</div>`;
       return;
     }
 
@@ -1338,10 +1343,10 @@
       const ansSet = new Set(q.answer.split(""));
       const userSet = new Set(userAns.split(""));
       const statusLabel = status === "correct"
-        ? "✅ Đúng"
+        ? "✓ Đúng"
         : status === "unanswered"
-          ? "⚠️ Chưa trả lời"
-          : `❌ Bạn chọn: ${userAns.split("").join(", ")}`;
+          ? "Chưa trả lời"
+          : `✗ Bạn chọn: ${userAns.split("").join(", ")}`;
       const optHtml = Object.keys(q.options).sort().map(k => {
         let cls = "bank-opt";
         if (ansSet.has(k)) cls += " is-ans";
@@ -1357,12 +1362,12 @@
               <span class="badge badge-choose ${q.choose > 1 ? "multi" : ""}">Đáp án: ${q.answer.split("").join(", ")}</span>
               <span class="badge badge-topic">${statusLabel}</span>
             </div>
-            <button class="btn-tool" data-img="${escHtml(q.image_rel)}" data-imgtitle="${escHtml(q.id)}">🖼️ Ảnh gốc</button>
+            <button class="btn-tool" data-img="${escHtml(q.image_rel)}" data-imgtitle="${escHtml(q.id)}">${uiIcon("image")}<span>Ảnh gốc</span></button>
           </div>
           <div style="font-weight:600;font-size:0.98rem;">${escHtml(q.question)}</div>
           ${q.has_figure && q.figure_rel ? `<div class="q-figure" style="margin-top:0.6rem;"><img src="${escHtml(q.figure_rel)}" alt="Biểu đồ" /></div>` : ""}
           <ul class="bank-opts">${optHtml}</ul>
-          <div class="exp-body" style="color:var(--text-muted);font-size:0.87rem;">💡 <strong>Giải thích:</strong> ${formatExp(q.explanation)}</div>
+          <div class="exp-body" style="color:var(--text-muted);font-size:0.87rem;"><strong>Giải thích:</strong> ${formatExp(q.explanation)}</div>
         </div>
       `;
     }).join("");
@@ -1379,7 +1384,9 @@
       b.classList.toggle("active", b.dataset.fcmode === fcFrontMode);
     });
     $("fcHideOptsLabel").style.display = fcFrontMode === "text" ? "inline-flex" : "none";
-    $("btnFcSwitchMode").textContent = fcFrontMode === "image" ? "📝 Đổi sang Chữ" : "🖼️ Đổi sang Ảnh";
+    $("btnFcSwitchMode").innerHTML = fcFrontMode === "image"
+      ? `${uiIcon("copy")}<span>Chữ</span>`
+      : `${uiIcon("image")}<span>Ảnh</span>`;
     updateMobileSlimBars();
     if (fc) renderFlashcard({ skipSync: skipSave });
     else if (!skipSave) saveSessions();
@@ -1413,7 +1420,7 @@
     if (totalInit === 0) {
       $("fcCardContainer").style.display = "none";
       $("fcCompleteBox").style.display = "block";
-      $("fcCompleteBox").innerHTML = `<div style="font-size:1.5rem;margin-bottom:0.4rem;">📭</div><div>Không có thẻ nào trong bộ lọc này. Hãy chọn nguồn câu hỏi khác ở thanh trên!</div>`;
+      $("fcCompleteBox").innerHTML = `<div>Không có thẻ nào trong bộ lọc này.</div>`;
       $("fcCounterText").textContent = "0 thẻ";
       $("fcStatsText").textContent = "";
       $("fcProgressFill").style.width = "0%";
@@ -1425,10 +1432,9 @@
       $("fcCardContainer").style.display = "none";
       $("fcCompleteBox").style.display = "block";
       $("fcCompleteBox").innerHTML = `
-        <div style="font-size:2.2rem;margin-bottom:0.4rem;">🎉</div>
-        <h3 style="margin:0 0 0.4rem;">Hoàn thành xuất sắc bộ ${totalInit} thẻ Flashcard 3D!</h3>
-        <p style="margin:0 0 1rem;color:var(--text-muted);">Bạn đã đánh dấu thuộc tất cả thẻ trong phiên học này (lượt ôn lại: ${fc.reviewCount}).</p>
-        <button class="btn btn-primary" id="btnFcRestartDone">↻ Học lại bộ thẻ này</button>
+        <h3 style="margin:0 0 0.4rem;">Hoàn thành ${totalInit} thẻ Flashcard</h3>
+        <p style="margin:0 0 1rem;color:var(--text-muted);">Đã thuộc toàn bộ thẻ trong phiên này (ôn lại: ${fc.reviewCount}).</p>
+        <button class="btn btn-primary" id="btnFcRestartDone">↻ Học lại</button>
       `;
       $("btnFcRestartDone").addEventListener("click", () => initFlashcardDeck(fc.sourceKey, fc.allCards));
       $("fcCounterText").textContent = `Hoàn thành ${totalInit}/${totalInit} thẻ`;
@@ -1462,9 +1468,11 @@
     const bmBtn = $("btnFcBookmark");
     const isBm = !!progress.bookmarks[q.cid];
     bmBtn.classList.toggle("active", isBm);
-    bmBtn.textContent = isBm ? "⭐ Đã lưu" : "☆ Lưu";
+    bmBtn.innerHTML = `${uiIcon("bookmark")}<span>${isBm ? "Đã lưu" : "Lưu"}</span>`;
 
-    $("btnFcSwitchMode").textContent = fcFrontMode === "image" ? "📝 Đổi sang Chữ" : "🖼️ Đổi sang Ảnh";
+    $("btnFcSwitchMode").innerHTML = fcFrontMode === "image"
+      ? `${uiIcon("copy")}<span>Chữ</span>`
+      : `${uiIcon("image")}<span>Ảnh</span>`;
 
     // Front body: IMAGE MODE (default, spoiler-free) vs TEXT MODE (easy select/copy)
     if (fcFrontMode === "image") {
@@ -1510,7 +1518,7 @@
     $("fcAnswerTexts").innerHTML = ansLetters.map(k =>
       `<div>✓ <strong>${k}.</strong> ${escHtml(q.options[k])}</div>`
     ).join("");
-    $("fcExplanation").innerHTML = `<strong>💡 Giải thích:</strong> ${formatExp(q.explanation)}`;
+    $("fcExplanation").innerHTML = `<strong>Giải thích:</strong> ${formatExp(q.explanation)}`;
     $("fcAppearBack").innerHTML = uInfo && uInfo.exams
       ? `<strong>Đề có câu này:</strong> ${uInfo.exams.map(escHtml).join(" · ")}`
       : "";
@@ -1591,7 +1599,7 @@
     if (learn.pool.length === 0) {
       $("learnCard").style.display = "none";
       $("learnRoundDone").style.display = "block";
-      $("learnRoundDone").innerHTML = `<div style="font-size:1.5rem;margin-bottom:0.4rem;">📭</div><div>Không có câu hỏi nào trong bộ lọc này!</div>`;
+      $("learnRoundDone").innerHTML = `<div>Không có câu hỏi nào trong bộ lọc này.</div>`;
       updateLearnMasteryBar();
       if (!skipSync) syncHash(false);
       return;
@@ -1647,15 +1655,14 @@
       const nextOffset = learn.poolOffset + learn.chunkSize;
       const hasMore = nextOffset < learn.pool.length;
       $("learnRoundDone").innerHTML = `
-        <div style="font-size:2.4rem;margin-bottom:0.4rem;">🏆</div>
-        <h3 style="margin:0 0 0.4rem;">Hoàn thành Chặng ${learn.roundNum} — Đã thuộc 100% (${learn.roundItems.length}/${learn.roundItems.length} câu)!</h3>
+        <h3 style="margin:0 0 0.4rem;">Hoàn thành Chặng ${learn.roundNum} (${learn.roundItems.length}/${learn.roundItems.length})</h3>
         <p style="margin:0 0 1.1rem;color:var(--text-muted);">
-          Mọi câu hỏi trong chặng này đều đã được trả lời đúng <strong>2 lần liên tiếp</strong> (tổng lượt cần sửa sai: ${learn.roundMistakes}).
+          Đã thuộc 100% câu hỏi trong chặng này (số lượt sửa sai: ${learn.roundMistakes}).
         </p>
         <div style="display:flex;gap:0.6rem;justify-content:center;flex-wrap:wrap;">
-          ${hasMore ? `<button class="btn btn-primary btn-lg" id="btnLearnNextRound">▶ Sang Chặng ${learn.roundNum + 1} →</button>` : ""}
+          ${hasMore ? `<button class="btn btn-primary btn-lg" id="btnLearnNextRound">Sang Chặng ${learn.roundNum + 1} →</button>` : ""}
           <button class="btn btn-secondary" id="btnLearnReplayRound">↻ Ôn lại chặng này</button>
-          <button class="btn btn-outline" id="btnLearnBackHome">🏠 Về Trang chủ</button>
+          <button class="btn btn-outline" id="btnLearnBackHome">${uiIcon("home")}<span>Trang chủ</span></button>
         </div>
       `;
       if ($("btnLearnNextRound")) {
@@ -1682,10 +1689,10 @@
     const sp = $("learnStreakPill");
     if (item.missedCount > 0 && item.streak === 0) {
       sp.className = "streak-pill streak-retry";
-      sp.textContent = `🔁 Ôn lại (0/2)`;
+      sp.textContent = `Ôn lại (0/2)`;
     } else if (item.streak === 1) {
       sp.className = "streak-pill streak-1";
-      sp.textContent = `⚡ Chuỗi: 1/2`;
+      sp.textContent = `Chuỗi: 1/2`;
     } else {
       sp.className = "streak-pill streak-0";
       sp.textContent = `Chuỗi: 0/2`;
@@ -1699,7 +1706,7 @@
     const bmBtn = $("btnLearnBookmark");
     const isBm = !!progress.bookmarks[q.cid];
     bmBtn.classList.toggle("active", isBm);
-    bmBtn.textContent = isBm ? "⭐ Đã lưu" : "☆ Lưu";
+    bmBtn.innerHTML = `${uiIcon("bookmark")}<span>${isBm ? "Đã lưu" : "Lưu"}</span>`;
 
     $("learnQText").textContent = q.question;
     if (q.has_figure && q.figure_rel) {
@@ -1746,11 +1753,11 @@
       expBox.style.display = "block";
       expBox.className = `explanation-box ${ok ? "is-correct" : "is-wrong"}`;
       if (ok && item.streak >= 2) {
-        $("learnExpHeader").textContent = `🏆 Đã thuộc 2/2! Đáp án đúng: ${q.answer.split("").join(", ")}`;
+        $("learnExpHeader").textContent = `✓ Đã thuộc 2/2 — Đáp án: ${q.answer.split("").join(", ")}`;
       } else if (ok) {
-        $("learnExpHeader").textContent = `✅ Chính xác (1/2)! Đáp án: ${q.answer.split("").join(", ")} — Sẽ hỏi lại sau vài câu để chốt thuộc.`;
+        $("learnExpHeader").textContent = `✓ Đúng (1/2) — Đáp án: ${q.answer.split("").join(", ")}`;
       } else {
-        $("learnExpHeader").textContent = `❌ Chưa chính xác! Đáp án đúng là ${q.answer.split("").join(", ")} — Sẽ lặp lại sau 2–3 câu để bạn nhớ ngay.`;
+        $("learnExpHeader").textContent = `✗ Sai — Đáp án: ${q.answer.split("").join(", ")}`;
       }
       $("learnExpBody").innerHTML = formatExp(q.explanation);
       const uInfo = uniqueMap.get(q.cid);
@@ -1892,19 +1899,19 @@
     if (cmdState.selectedIdx >= list.length) cmdState.selectedIdx = 0;
 
     $("cmdCountStatus").textContent = query.trim()
-      ? `Tìm thấy ${total} câu khớp (hiển thị top ${list.length})`
-      : `Hiển thị 40/${DATA.unique_questions.length} câu — Gõ từ khóa để lọc tức thì`;
+      ? `${total} câu khớp`
+      : `${DATA.unique_questions.length} câu`;
 
     if (list.length === 0) {
-      $("cmdResultsList").innerHTML = `<div style="padding:1.5rem;text-align:center;color:var(--text-muted);font-size:0.86rem;">Không tìm thấy câu nào khớp "${escHtml(query)}".</div>`;
-      $("cmdPreviewPane").innerHTML = `<div style="padding:2rem;text-align:center;color:var(--text-muted);font-size:0.88rem;">Thử từ khóa khác như: <code>GDPR</code>, <code>bias</code>, <code>LIME</code>, <code>BIPA</code>, <code>scatter</code>, <code>SU26</code>...</div>`;
+      $("cmdResultsList").innerHTML = `<div style="padding:1.5rem;text-align:center;color:var(--text-muted);font-size:0.86rem;">Không tìm thấy "${escHtml(query)}".</div>`;
+      $("cmdPreviewPane").innerHTML = `<div style="padding:2rem;text-align:center;color:var(--text-muted);font-size:0.88rem;">Không có kết quả</div>`;
       return;
     }
 
     $("cmdResultsList").innerHTML = list.map((q, idx) => `
       <button class="cmd-item ${idx === cmdState.selectedIdx ? "active" : ""}" data-cidx="${idx}">
         <div class="cmd-item-head">
-          <span><strong>${escHtml(q.cid)}</strong> · Chọn ${q.choose} · Đáp án <strong style="color:var(--green);">${q.answer}</strong></span>
+          <span><strong>${escHtml(q.cid)}</strong> · Chọn ${q.choose} · Đáp án <strong>${q.answer}</strong></span>
           <span>${q.appearances} đề</span>
         </div>
         <div class="cmd-item-q">${highlightText(q.question, tokens)}</div>
@@ -1942,16 +1949,16 @@
           <span class="badge badge-topic">${escHtml(TOPIC_VI[q.topic] || q.topic)}</span>
         </div>
         <div style="display:flex;gap:0.35rem;">
-          <button class="btn-tool" id="btnCmdCopy">📋 Copy</button>
-          <button class="btn-tool ${isBm ? "active" : ""}" id="btnCmdBm">${isBm ? "⭐ Đã lưu" : "☆ Lưu"}</button>
-          <button class="btn-tool" id="btnCmdImg">🖼️ Ảnh gốc</button>
+          <button class="btn-tool" id="btnCmdCopy">${uiIcon("copy")}<span>Copy</span></button>
+          <button class="btn-tool ${isBm ? "active" : ""}" id="btnCmdBm">${uiIcon("bookmark")}<span>${isBm ? "Đã lưu" : "Lưu"}</span></button>
+          <button class="btn-tool" id="btnCmdImg">${uiIcon("image")}<span>Ảnh gốc</span></button>
         </div>
       </div>
       <div style="font-weight:700;font-size:1rem;line-height:1.5;">${highlightText(q.question, tokens)}</div>
       ${q.has_figure && q.figure_rel ? `<div class="q-figure" style="margin-top:0.65rem;"><img src="${escHtml(q.figure_rel)}" alt="Biểu đồ" style="max-height:200px;" /></div>` : ""}
       <ul class="bank-opts">${optHtml}</ul>
       <div class="explanation-box is-correct" style="margin-top:0.75rem; padding:0.75rem 0.9rem;">
-        <div class="exp-header" style="font-size:0.86rem;">✅ Đáp án đúng: ${q.answer.split("").join(", ")}</div>
+        <div class="exp-header" style="font-size:0.86rem;">✓ Đáp án: ${q.answer.split("").join(", ")}</div>
         <div class="exp-body" style="font-size:0.86rem;">${formatExp(q.explanation)}</div>
         <div class="exp-appearances"><strong>Đề có câu này (${q.appearances}):</strong> ${q.exams.map(escHtml).join(" · ")}</div>
       </div>
@@ -2061,19 +2068,19 @@
               <span class="badge badge-primary">${escHtml(q.cid)} (#${start + i + 1})</span>
               <span class="badge badge-choose ${q.choose > 1 ? "multi" : ""}">Chọn ${q.choose} đáp án</span>
               <span class="badge badge-topic">${escHtml(TOPIC_VI[q.topic] || q.topic)}</span>
-              ${q.appearances >= 2 ? `<span class="badge" style="background:var(--blue-soft);color:var(--blue);">Xuất hiện ${q.appearances} đề</span>` : ""}
+              ${q.appearances >= 2 ? `<span class="badge">Ra thi ${q.appearances} đề</span>` : ""}
             </div>
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
-              ${hideAll ? `<button class="btn-tool" data-reveal="${q.cid}">${showAns ? "🙈 Ẩn đáp án" : "👁️ Hiện đáp án"}</button>` : ""}
-              <button class="btn-tool" data-copy-cid="${q.cid}">📋 Copy</button>
-              <button class="btn-tool ${isBm ? "active" : ""}" data-bm="${q.cid}">${isBm ? "⭐ Đã lưu" : "☆ Lưu"}</button>
-              <button class="btn-tool" data-img="${escHtml(q.image_rel)}" data-imgtitle="${escHtml(q.cid)} · ${escHtml(q.exams[0] || "")}">🖼️ Ảnh gốc</button>
+              ${hideAll ? `<button class="btn-tool" data-reveal="${q.cid}">${showAns ? "Ẩn đáp án" : "Hiện đáp án"}</button>` : ""}
+              <button class="btn-tool" data-copy-cid="${q.cid}">${uiIcon("copy")}<span>Copy</span></button>
+              <button class="btn-tool ${isBm ? "active" : ""}" data-bm="${q.cid}">${uiIcon("bookmark")}<span>${isBm ? "Đã lưu" : "Lưu"}</span></button>
+              <button class="btn-tool" data-img="${escHtml(q.image_rel)}" data-imgtitle="${escHtml(q.cid)} · ${escHtml(q.exams[0] || "")}">${uiIcon("image")}<span>Ảnh gốc</span></button>
             </div>
           </div>
           <div style="font-weight:600;font-size:1rem;">${escHtml(q.question)}</div>
           ${q.has_figure && q.figure_rel ? `<div class="q-figure" style="margin-top:0.6rem;"><img src="${escHtml(q.figure_rel)}" alt="Biểu đồ" /></div>` : ""}
           <ul class="bank-opts">${optHtml}</ul>
-          ${showAns ? `<div class="exp-body" style="font-size:0.88rem;color:var(--text-muted);">✅ <strong style="color:var(--green);">Đáp án: ${q.answer.split("").join(", ")}</strong> — ${formatExp(q.explanation)}</div>` : ""}
+          ${showAns ? `<div class="exp-body" style="font-size:0.88rem;color:var(--text-muted);"><strong>✓ Đáp án: ${q.answer.split("").join(", ")}</strong> — ${formatExp(q.explanation)}</div>` : ""}
           <div class="exp-appearances" style="margin-top:0.45rem;"><strong>Đề có câu này:</strong> ${q.exams.map(escHtml).join(" · ")}</div>
         </div>
       `;
@@ -2122,7 +2129,7 @@
         <div class="history-card">
           <div>
             <div style="font-weight:700;font-size:0.98rem;">${escHtml(h.title)}</div>
-            <div class="exam-meta">${h.mode === "exam" ? "🖥️ Thi thật EOS" : "📖 Ôn tập EOS"} · ${dateStr} · Thời gian: ${formatTime(h.durationSec)}</div>
+            <div class="exam-meta">${h.mode === "exam" ? "Thi 60'" : "Ôn tập"} · ${dateStr} · ${formatTime(h.durationSec)}</div>
           </div>
           <span class="exam-score-tag ${pass ? "" : "fail"}" style="font-size:0.88rem;padding:0.28rem 0.65rem;">
             ${grade}đ (${h.score}/${h.total} · ${h.pct}%)
@@ -2342,12 +2349,8 @@
     });
   }
   $("btnRandomMock").addEventListener("click", launchRandomMock);
-  $("cardModeEOS").addEventListener("click", launchRandomMock);
   $("btnStartLearnQuick").addEventListener("click", () => showView("learn"));
-  $("cardModeLearn").addEventListener("click", () => showView("learn"));
   $("btnStartFlashcardQuick").addEventListener("click", () => showView("flashcard"));
-  $("cardModeFlashcard").addEventListener("click", () => showView("flashcard"));
-  $("cardModeCmd").addEventListener("click", openCmdPalette);
   $("btnOpenCmd").addEventListener("click", openCmdPalette);
 
   $("btnPracticeAll").addEventListener("click", () => {
@@ -2365,7 +2368,7 @@
   });
   $("btnBookmarks").addEventListener("click", () => {
     const qs = DATA.unique_questions.filter(q => progress.bookmarks[q.cid]);
-    if (!qs.length) { alert("Bạn chưa đánh dấu câu nào. Bấm '☆ Đánh dấu' hoặc phím F khi làm bài để lưu câu khó nhé!"); return; }
+    if (!qs.length) { alert("Bạn chưa đánh dấu câu nào."); return; }
     startSession({ title: `Câu đã đánh dấu (${qs.length} câu)`, mode: "practice", examSlug: null, questions: qs });
   });
   $("btnMultiSelect").addEventListener("click", () => {
