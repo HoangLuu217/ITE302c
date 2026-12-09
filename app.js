@@ -2402,9 +2402,6 @@
       showView(btn.dataset.view);
     });
   });
-  if ($("btnDockOptions")) {
-    $("btnDockOptions").addEventListener("click", () => openMobileDrawer(true));
-  }
   document.querySelectorAll(".drawer-quick-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       closeMobileDrawer();
