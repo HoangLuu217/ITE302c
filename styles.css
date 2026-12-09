@@ -127,17 +127,28 @@ html.theme-switching *::after {
   transition: none !important;
 }
 
-html, body {
+html {
   margin: 0;
   padding: 0;
+  width: 100%;
+  background: var(--bg);
+  scrollbar-gutter: stable;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Inter, sans-serif;
   background: var(--bg);
   color: var(--text);
   line-height: 1.55;
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
-  -webkit-text-size-adjust: 100%;
 }
 
 /* Liquid Glass Layered Scenery Backdrop (Calm cool blue-gray mist on Light, OLED Black shimmer on Dark) */
@@ -208,14 +219,19 @@ mark {
   position: sticky;
   top: 0;
   z-index: 40;
+  width: 100%;
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
   padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 4px;
   background: transparent;
   pointer-events: none;
 }
 .topbar-inner {
   pointer-events: auto;
+  width: 100%;
   max-width: 1180px;
-  margin: 0 auto;
+  margin: 0;
   padding: 0.48rem 0.9rem;
   border-radius: 999px;
   background: var(--glass-bar);
@@ -465,9 +481,11 @@ html[data-theme="dark"] .glass-slider-lens::after {
 
 /* ==================== CONTAINER & VIEWS ==================== */
 .container {
+  width: 100%;
   max-width: 1200px;
-  margin: 0 auto;
+  margin: 0;
   padding: 1.5rem 1.25rem 3.8rem;
+  flex: 1 0 auto;
 }
 .view { display: none; }
 .view.active { display: block; animation: fadeIn 0.2s ease; }
