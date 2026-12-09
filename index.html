@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ITE302c · FPT Exam Practice (16 Đề · 404 Câu · Flashcard 3D · Learn)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 112 40'%3E%3Cg transform='skewX(-14) translate(8,0)'%3E%3Crect x='2' y='4' width='31' height='32' rx='6' fill='%230066B3'/%3E%3Crect x='36' y='4' width='31' height='32' rx='6' fill='%23F37021'/%3E%3Crect x='70' y='4' width='31' height='32' rx='6' fill='%230DB14B'/%3E%3Ctext x='17.5' y='28' text-anchor='middle' fill='%23fff' font-family='Arial Black,Arial,sans-serif' font-weight='900' font-size='22'%3EF%3C/text%3E%3Ctext x='51.5' y='28' text-anchor='middle' fill='%23fff' font-family='Arial Black,Arial,sans-serif' font-weight='900' font-size='22'%3EP%3C/text%3E%3Ctext x='85.5' y='28' text-anchor='middle' fill='%23fff' font-family='Arial Black,Arial,sans-serif' font-weight='900' font-size='22'%3ET%3C/text%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ==================== GLOBAL TOPBAR ==================== -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="brand" id="btnHomeLogo" title="Về trang chủ">
+        <span class="brand-logo-fpt" aria-label="FPT Logo">
+          <svg viewBox="0 0 114 40" width="76" height="28" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="FPT">
+            <g transform="skewX(-14) translate(9,0)">
+              <rect x="2" y="3" width="32" height="34" rx="6.5" fill="#0066B3"/>
+              <rect x="37" y="3" width="32" height="34" rx="6.5" fill="#F37021"/>
+              <rect x="72" y="3" width="32" height="34" rx="6.5" fill="#0DB14B"/>
+              <text x="18" y="28.5" text-anchor="middle" fill="#ffffff" font-family="Arial Black, Segoe UI, Arial, sans-serif" font-weight="900" font-size="23">F</text>
+              <text x="53" y="28.5" text-anchor="middle" fill="#ffffff" font-family="Arial Black, Segoe UI, Arial, sans-serif" font-weight="900" font-size="23">P</text>
+              <text x="88" y="28.5" text-anchor="middle" fill="#ffffff" font-family="Arial Black, Segoe UI, Arial, sans-serif" font-weight="900" font-size="23">T</text>
+            </g>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <span class="brand-title">ITE302c</span>
+          <span class="brand-sub">Ethics in IT · SP24 → SU26</span>
+        </div>
+      </button>
+
+      <nav class="nav-tabs" id="mainNav">
+        <button class="nav-tab active" data-view="home">Trang chủ</button>
+        <button class="nav-tab" data-view="learn">Learn thông minh</button>
+        <button class="nav-tab" data-view="flashcard">Flashcard 3D</button>
+        <button class="nav-tab" data-view="bank">Tra cứu (404)</button>
+        <button class="nav-tab" data-view="history">Lịch sử</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="cmd-trigger-btn" id="btnOpenCmd" title="Tìm nhanh toàn bộ 404 câu (Ctrl+K)">
+          <span>🔍</span>
+          <span class="cmd-label">Tìm nhanh</span>
+          <span class="kbd">Ctrl+K</span>
+        </button>
+        <button class="icon-btn" id="btnTheme" title="Đổi giao diện EOS Sáng / Tối">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== VIEW: HOME ==================== -->
+    <section id="view-home" class="view active">
+      <!-- Auto-saved sessions resume banner (shown when there is in-progress work) -->
+      <div id="resumeStrip" class="resume-strip" style="display:none;"></div>
+
+      <div class="hero-card">
+        <div class="hero-content">
+          <div class="hero-pill">🎓 FPT University · Nguồn fuexam.me · Đủ đáp án &amp; giải thích</div>
+          <h1>Luyện thi ITE302c chuẩn giao diện EOS</h1>
+          <p class="hero-desc">
+            Mô phỏng trực diện màn hình phòng thi <strong>FPT EOS 2 cột vạch đỏ</strong> với trọn bộ
+            <strong>16 đề thi thật (960 câu gốc · 404 câu duy nhất)</strong>, tích hợp
+            <strong>Flashcard 3D</strong>, <strong>Learn thông minh lặp câu sai</strong> và tìm nhanh <strong>Ctrl+K</strong>.
+          </p>
+          <div class="hero-cta">
+            <button class="btn btn-primary btn-lg" id="btnRandomMock">🖥️ Thi thử EOS ngẫu nhiên (60 câu · 60')</button>
+            <button class="btn btn-secondary btn-lg" id="btnStartLearnQuick">🧠 Vào Learn thông minh</button>
+            <button class="btn btn-outline btn-lg" id="btnStartFlashcardQuick">🃏 Mở Flashcard 3D</button>
+          </div>
+        </div>
+        <div class="hero-stats" id="heroStats"></div>
+      </div>
+
+      <!-- 4 Core Study Modes -->
+      <div class="modes-grid">
+        <button class="mode-card" id="cardModeEOS">
+          <div>
+            <div class="mode-card-top">
+              <div class="mode-icon bg-red">🖥️</div>
+              <span class="mode-tag">60 câu · 60 phút</span>
+            </div>
+            <div class="mode-title">Phòng thi EOS thật</div>
+            <div class="mode-desc">2 cột vạch đỏ chuẩn EOS, checkbox cột trái, lưới 60 câu &amp; chấm điểm thang 10 FPT.</div>
+          </div>
+        </button>
+
+        <button class="mode-card" id="cardModeLearn">
+          <div>
+            <div class="mode-card-top">
+              <div class="mode-icon bg-green">🧠</div>
+              <span class="mode-tag">Đúng 2 lần liên tiếp</span>
+            </div>
+            <div class="mode-title">Learn thông minh</div>
+            <div class="mode-desc">Tự động quay vòng câu làm sai sau 2–3 câu cho đến khi bạn trả lời đúng 2 lần liên tiếp.</div>
+          </div>
+        </button>
+
+        <button class="mode-card" id="cardModeFlashcard">
+          <div>
+            <div class="mode-card-top">
+              <div class="mode-icon bg-purple">🃏</div>
+              <span class="mode-tag">Space · 1 / 2</span>
+            </div>
+            <div class="mode-title">Flashcard 3D lật thẻ</div>
+            <div class="mode-desc">Lật thẻ 3D siêu mượt, đánh dấu Đã nhớ / Chưa nhớ để ôn nhanh trước giờ G.</div>
+          </div>
+        </button>
+
+        <button class="mode-card" id="cardModeCmd">
+          <div>
+            <div class="mode-card-top">
+              <div class="mode-icon bg-blue">⚡</div>
+              <span class="mode-tag">Phím tắt Ctrl+K</span>
+            </div>
+            <div class="mode-title">Tra cứu tức thì 404 câu</div>
+            <div class="mode-desc">Gõ từ khóa xem ngay đáp án, giải thích tiếng Việt &amp; ảnh gốc từ bất kỳ màn hình nào.</div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Quick Review Filters -->
+      <div class="quick-strip">
+        <button class="quick-pill-btn" id="btnHotQuestions">
+          <div class="quick-pill-left">
+            <span>🔥</span>
+            <div>
+              <div class="quick-pill-title">Câu hay ra thi (≥3 đề)</div>
+              <div class="quick-pill-sub" id="hotCountText">171 câu xác suất cao</div>
+            </div>
+          </div>
+          <span>→</span>
+        </button>
+
+        <button class="quick-pill-btn" id="btnMistakes">
+          <div class="quick-pill-left">
+            <span>⚠️</span>
+            <div>
+              <div class="quick-pill-title">Ôn câu làm sai</div>
+              <div class="quick-pill-sub" id="mistakesCountText">0 câu cần ôn</div>
+            </div>
+          </div>
+          <span>→</span>
+        </button>
+
+        <button class="quick-pill-btn" id="btnBookmarks">
+          <div class="quick-pill-left">
+            <span>⭐</span>
+            <div>
+              <div class="quick-pill-title">Câu đã đánh dấu</div>
+              <div class="quick-pill-sub" id="bookmarksCountText">0 câu đã lưu</div>
+            </div>
+          </div>
+          <span>→</span>
+        </button>
+
+        <button class="quick-pill-btn" id="btnMultiSelect">
+          <div class="quick-pill-left">
+            <span>☑️</span>
+            <div>
+              <div class="quick-pill-title">Câu chọn nhiều đáp án</div>
+              <div class="quick-pill-sub" id="multiCountText">62 câu chọn 2–3 đáp án</div>
+            </div>
+          </div>
+          <span>→</span>
+        </button>
+      </div>
+
+      <!-- Shuffle options -->
+      <div class="options-bar">
+        <span class="options-bar-label">Tùy chọn khi làm đề EOS:</span>
+        <label class="toggle-chip">
+          <input type="checkbox" id="optShuffleQ" />
+          <span>Xáo trộn thứ tự câu hỏi (chế độ Ôn tập)</span>
+        </label>
+        <label class="toggle-chip">
+          <input type="checkbox" id="optShuffleOpt" />
+          <span>Xáo trộn đáp án A/B/C/D</span>
+        </label>
+        <button class="btn btn-ghost btn-sm" id="btnPracticeAll" style="margin-left:auto;">📚 Luyện toàn bộ 404 câu</button>
+      </div>
+
+      <!-- 16 Real Exams -->
+      <div class="section-header">
+        <div>
+          <h2>📝 16 Đề Thi Thật FE / RE (SU26 → SP24)</h2>
+          <p class="section-sub">Mỗi đề đúng 60 câu nguyên bản. Chọn <strong>Ôn tập</strong> (chấm ngay), <strong>Thi 60'</strong> (EOS đếm ngược) hoặc <strong>🃏</strong> (mở Flashcard đề đó).</p>
+        </div>
+      </div>
+      <div class="exams-grid" id="examsGrid"></div>
+
+      <!-- 7 Topics -->
+      <div class="section-header" style="margin-top:2rem;">
+        <div>
+          <h2>🧩 7 Chuyên đề ITE302c (Ethics in IT)</h2>
+          <p class="section-sub">Chọn luyện trực tiếp trên giao diện EOS, học lặp Learn thông minh, hoặc lật Flashcard 3D theo từng chuyên đề.</p>
+        </div>
+      </div>
+      <div class="topics-grid" id="topicsGrid"></div>
+    </section>
+
+    <!-- ==================== VIEW: FPT EOS PRO SIMULATOR ==================== -->
+    <section id="view-quiz" class="view">
+      <div class="eos-window mode-practice" id="eosWindow">
+        <!-- EOS Top Header -->
+        <div class="eos-topbar">
+          <div class="eos-topbar-row1">
+            <div class="eos-exam-info">
+              <button class="btn-eos" id="btnExitQuiz" title="Thoát về Trang chủ">← Exit</button>
+              <span class="eos-mode-badge" id="eosModeBadge">ÔN TẬP EOS</span>
+              <span class="eos-exam-title" id="quizTitle">ITE302c - SU26 - FE</span>
+              <span class="eos-student-tag" id="quizMeta">60 câu hỏi</span>
+            </div>
+            <div class="eos-topbar-right">
+              <div class="eos-score-pill" id="quizScorePill">Đúng: 0/0</div>
+              <div class="eos-timer" id="quizTimer" style="display:none;">60:00</div>
+              <button class="btn-eos primary" id="btnSubmitQuiz">Finish / Nộp bài</button>
+            </div>
+          </div>
+
+          <div class="eos-progress-row">
+            <span id="eosProgressLabel">There are 60 questions, and your progress of answering is</span>
+            <div class="eos-progress-track">
+              <div class="eos-progress-fill" id="quizProgressFill" style="width:0%"></div>
+            </div>
+            <span class="eos-progress-count" id="navAnsweredCount">0/60 (0%)</span>
+          </div>
+        </div>
+
+        <!-- EOS 2-Column Body with Signature Red Divider -->
+        <div class="eos-body">
+          <!-- LEFT COLUMN: EOS Checkboxes + Nav + Question Grid -->
+          <aside class="eos-left-pane">
+            <div class="eos-answer-panel">
+              <div class="eos-answer-head">
+                <span class="eos-answer-label">Answer</span>
+                <span class="eos-choose-text" id="qChooseBadge">(Choose 1 answer)</span>
+              </div>
+
+              <div class="eos-checkboxes" id="eosCheckboxes"></div>
+
+              <div id="eosLeftCheckWrap" style="display:none; margin-bottom:0.65rem;">
+                <button class="btn btn-primary btn-sm" id="btnCheckAnswerLeft" style="width:100%;">✓ Kiểm tra đáp án (Enter)</button>
+                <div class="check-hint" id="qCheckHintLeft" style="text-align:center; margin-top:0.28rem;"></div>
+              </div>
+
+              <div class="eos-nav-btns">
+                <button class="btn-eos" id="btnPrevQ">◀ Back</button>
+                <button class="btn-eos primary" id="btnNextQ">Next ▶</button>
+              </div>
+              <div class="eos-tool-btns">
+                <button class="btn-tool" id="btnToggleFlag" title="Cắm cờ xem lại">🚩 Flag</button>
+                <button class="btn-tool" id="btnToggleBookmark" title="Lưu đánh dấu (Phím F)">☆ Đánh dấu</button>
+              </div>
+            </div>
+
+            <div class="eos-palette-box">
+              <div class="eos-palette-head">
+                <span>Bảng câu hỏi</span>
+                <span id="paletteMetaCount" style="color:var(--text-muted);">1 / 60</span>
+              </div>
+              <div class="palette-legend">
+                <span><i class="dot dot-current"></i>Đang xem</span>
+                <span><i class="dot dot-answered"></i>Đã chọn</span>
+                <span><i class="dot dot-correct"></i>Đúng</span>
+                <span><i class="dot dot-wrong"></i>Sai</span>
+                <span><i class="dot dot-flag"></i>Flag</span>
+              </div>
+              <div class="question-palette" id="questionPalette"></div>
+            </div>
+          </aside>
+
+          <!-- SIGNATURE EOS RED VERTICAL DIVIDER -->
+          <div class="eos-red-divider" aria-hidden="true"></div>
+
+          <!-- RIGHT COLUMN: Question Text, Inline Figure, Options & Explanation -->
+          <div class="eos-right-pane">
+            <div>
+              <div class="q-top-row">
+                <div class="q-badges">
+                  <span class="badge badge-primary" id="qNumberBadge">Question 1 / 60</span>
+                  <span class="badge badge-topic" id="qTopicBadge">Chuyên đề</span>
+                  <span class="badge badge-topic" id="qAppearBadge" style="display:none;"></span>
+                </div>
+                <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                  <button class="btn-tool" id="btnViewImage" title="Xem ảnh gốc từ fuexam.me (Phím I)">🖼️ Ảnh đề gốc (I)</button>
+                </div>
+              </div>
+
+              <div class="q-text" id="qText"></div>
+
+              <div class="q-figure" id="qFigureWrap" style="display:none;">
+                <img id="qFigureImg" alt="Biểu đồ minh họa câu hỏi" />
+              </div>
+
+              <div class="options-list" id="optionsList"></div>
+
+              <div class="q-check-row" id="qCheckRow" style="display:none;">
+                <button class="btn btn-primary btn-sm" id="btnCheckAnswer">✓ Kiểm tra đáp án (Enter)</button>
+                <span class="check-hint" id="qCheckHint"></span>
+              </div>
+
+              <div class="explanation-box" id="explanationBox" style="display:none;">
+                <div class="exp-header" id="expHeader"></div>
+                <div class="exp-body" id="expBody"></div>
+                <div class="exp-appearances" id="expAppearances"></div>
+              </div>
+            </div>
+
+            <div class="eos-footer-shortcuts">
+              <span>Phím tắt: <span class="kbd">A–D</span> / <span class="kbd">1–4</span> chọn · <span class="kbd">Enter</span> kiểm tra/tiếp · <span class="kbd">←/→</span> Back/Next · <span class="kbd">F</span> lưu · <span class="kbd">I</span> ảnh gốc</span>
+              <span>FPT ITE302c · Offline</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: 3D FLASHCARD ==================== -->
+    <section id="view-flashcard" class="view">
+      <div class="fc-toolbar">
+        <div class="fc-controls-left">
+          <strong style="font-size:0.96rem;">🃏 Flashcard 3D</strong>
+          <select id="fcSourceSelect" class="select-input"></select>
+          <div class="seg-toggle" id="fcModeToggle" role="group" aria-label="Chế độ hiển thị mặt trước">
+            <button type="button" class="seg-btn active" data-fcmode="image" title="Hiển thị ảnh đề gốc (Phím T)">🖼️ Ảnh gốc</button>
+            <button type="button" class="seg-btn" data-fcmode="text" title="Hiển thị dạng chữ để dễ bôi đen copy (Phím T)">📝 Chữ (Copy)</button>
+          </div>
+          <label class="toggle-chip" id="fcHideOptsLabel" style="display:none;">
+            <input type="checkbox" id="fcHideOpts" />
+            <span>Ẩn A/B/C/D</span>
+          </label>
+        </div>
+        <div class="fc-controls-right">
+          <span class="autosave-pill" title="Tiến trình và vị trí thẻ tự động lưu, F5 không bị mất">💾 Đã lưu</span>
+          <button class="btn btn-secondary btn-sm" id="btnFcShuffle">🔀 Xáo trộn</button>
+          <button class="btn btn-outline btn-sm" id="btnFcReset">↻ Học lại từ đầu</button>
+        </div>
+      </div>
+
+      <div class="fc-stage-wrap">
+        <div class="fc-progress-row">
+          <span id="fcCounterText">Thẻ 1 / 404</span>
+          <span id="fcStatsText">Đã nhớ: 0 · Cần ôn lại: 0</span>
+        </div>
+        <div class="fc-progress-bar">
+          <div class="fc-progress-fill" id="fcProgressFill" style="width:0%"></div>
+        </div>
+
+        <div id="fcCardContainer">
+          <div class="fc-scene" id="fcScene">
+            <div class="fc-card" id="fcCard">
+              <!-- FRONT -->
+              <div class="fc-face fc-front">
+                <div class="fc-face-head">
+                  <div class="q-badges">
+                    <span class="badge badge-primary" id="fcFrontBadge">MẶT TRƯỚC · CÂU HỎI</span>
+                    <span class="badge badge-choose" id="fcChooseBadge">Chọn 1 đáp án</span>
+                    <span class="badge badge-topic" id="fcTopicBadge">Chuyên đề</span>
+                  </div>
+                  <div class="fc-head-tools">
+                    <button class="btn-tool" id="btnFcSwitchMode" title="Đổi giữa Ảnh gốc và Chữ để copy (Phím T)">📝 Đổi sang Chữ</button>
+                    <button class="btn-tool" id="btnFcCopyFront" title="Copy nội dung câu hỏi &amp; đáp án">📋 Copy</button>
+                    <button class="btn-tool" id="btnFcBookmark">☆ Lưu</button>
+                    <button class="btn-tool" id="btnFcImageFront" title="Phóng to ảnh đề gốc">🔍 Phóng to</button>
+                  </div>
+                </div>
+
+                <div class="fc-face-body">
+                  <!-- IMAGE MODE (Default) -->
+                  <div class="fc-front-img-wrap" id="fcFrontImageWrap">
+                    <img id="fcFrontOrigImg" alt="Ảnh câu hỏi đề gốc" />
+                  </div>
+
+                  <!-- TEXT MODE (Selectable & Easy Copy) -->
+                  <div class="fc-text-copy-zone" id="fcFrontTextWrap" style="display:none;">
+                    <div class="fc-question" id="fcQuestion"></div>
+                    <div class="q-figure" id="fcFigureWrap" style="display:none; margin:0.65rem 0;">
+                      <img id="fcFigureImg" alt="Biểu đồ" />
+                    </div>
+                    <div class="fc-opts-preview" id="fcOptsPreview"></div>
+                    <div class="fc-copy-hint">💡 Bạn có thể bôi đen trực tiếp văn bản ở trên để copy (sẽ không bị lật thẻ), hoặc bấm nút <strong>📋 Copy</strong>.</div>
+                  </div>
+                </div>
+
+                <div class="fc-face-foot">
+                  <span>Nhấn <span class="kbd">Space</span> để lật · <span class="kbd">T</span> đổi Ảnh/Chữ · <span class="kbd">1</span> Chưa nhớ · <span class="kbd">2</span> Đã nhớ</span>
+                  <span id="fcAppearFront"></span>
+                </div>
+              </div>
+
+              <!-- BACK -->
+              <div class="fc-face fc-back">
+                <div class="fc-face-head">
+                  <div class="q-badges">
+                    <span class="badge" style="background:var(--green-soft);color:var(--green);">MẶT SAU · ĐÁP ÁN &amp; GIẢI THÍCH</span>
+                    <span class="badge badge-topic" id="fcBackCid">Q001</span>
+                  </div>
+                  <div class="fc-head-tools">
+                    <button class="btn-tool" id="btnFcCopyBack" title="Copy câu hỏi + đáp án + giải thích">📋 Copy đáp án</button>
+                    <button class="btn-tool" id="btnFcImageBack">🖼️ Ảnh gốc</button>
+                  </div>
+                </div>
+
+                <div class="fc-face-body fc-text-copy-zone" id="fcBackCopyZone">
+                  <div class="fc-answer-banner">
+                    <div class="fc-answer-letters" id="fcAnswerLetters">ĐÁP ÁN ĐÚNG: A</div>
+                    <div class="fc-answer-texts" id="fcAnswerTexts"></div>
+                  </div>
+                  <div class="exp-body" id="fcExplanation"></div>
+                  <div class="exp-appearances" id="fcAppearBack" style="margin-top:0;"></div>
+                </div>
+
+                <div class="fc-face-foot">
+                  <span>Nhấn <span class="kbd">1</span> Chưa nhớ · <span class="kbd">2</span> Đã nhớ · <span class="kbd">Space</span> lật lại</span>
+                  <span>Flashcard 3D</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="fc-actions-bar">
+            <button class="btn btn-secondary" id="btnFcPrev">← Trước</button>
+            <button class="btn btn-danger-outline" id="btnFcDontKnow">1 · Chưa nhớ (Ôn lại sau)</button>
+            <button class="btn btn-outline" id="btnFcFlip">↻ Lật thẻ (Space)</button>
+            <button class="btn btn-success" id="btnFcKnow">2 · Đã nhớ ✓</button>
+            <button class="btn btn-secondary" id="btnFcNext">Tiếp →</button>
+          </div>
+        </div>
+
+        <div id="fcCompleteBox" class="empty-state" style="display:none;"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: SMART LEARN MODE ==================== -->
+    <section id="view-learn" class="view">
+      <div class="learn-toolbar">
+        <div class="fc-controls-left">
+          <strong style="font-size:0.96rem;">🧠 Learn thông minh</strong>
+          <select id="learnSourceSelect" class="select-input"></select>
+          <select id="learnChunkSelect" class="select-input" title="Số câu mỗi chặng">
+            <option value="15">15 câu / chặng</option>
+            <option value="20" selected>20 câu / chặng</option>
+            <option value="30">30 câu / chặng</option>
+            <option value="9999">Toàn bộ một mạch</option>
+          </select>
+        </div>
+        <div class="fc-controls-right">
+          <button class="btn btn-primary btn-sm" id="btnLearnStartNew">▶ Bắt đầu chặng mới</button>
+        </div>
+      </div>
+
+      <div class="learn-wrap">
+        <div class="mastery-card">
+          <div class="mastery-stats-row">
+            <span id="learnRoundTitle">Chặng 1</span>
+            <div style="display:flex; gap:0.85rem; flex-wrap:wrap;">
+              <span style="color:var(--text-muted);" id="learnCntNew">Chưa học: 0</span>
+              <span style="color:var(--amber);" id="learnCntMid">Đang học (1/2): 0</span>
+              <span style="color:var(--green);" id="learnCntDone">Đã thuộc (2/2): 0</span>
+            </div>
+          </div>
+          <div class="mastery-bar">
+            <div class="m-seg-done" id="learnBarDone" style="width:0%"></div>
+            <div class="m-seg-learning" id="learnBarMid" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="learn-question-card" id="learnCard">
+          <div class="q-top-row">
+            <div class="q-badges">
+              <span class="streak-pill streak-0" id="learnStreakPill">Chuỗi đúng: 0/2</span>
+              <span class="badge badge-choose" id="learnChooseBadge">Chọn 1 đáp án</span>
+              <span class="badge badge-topic" id="learnTopicBadge">Topic</span>
+            </div>
+            <div style="display:flex; gap:0.4rem;">
+              <button class="btn-tool" id="btnLearnBookmark">☆ Lưu</button>
+              <button class="btn-tool" id="btnLearnImage">🖼️ Ảnh gốc</button>
+            </div>
+          </div>
+
+          <div class="q-text" id="learnQText"></div>
+          <div class="q-figure" id="learnFigureWrap" style="display:none;">
+            <img id="learnFigureImg" alt="Biểu đồ" />
+          </div>
+          <div class="options-list" id="learnOptions"></div>
+
+          <div class="q-check-row" id="learnCheckRow" style="display:none;">
+            <button class="btn btn-primary btn-sm" id="btnLearnCheck">✓ Kiểm tra đáp án (Enter)</button>
+            <span class="check-hint" id="learnCheckHint"></span>
+          </div>
+
+          <div class="explanation-box" id="learnExpBox" style="display:none;">
+            <div class="exp-header" id="learnExpHeader"></div>
+            <div class="exp-body" id="learnExpBody"></div>
+            <div class="exp-appearances" id="learnExpAppear"></div>
+            <div style="margin-top:0.85rem; display:flex; justify-content:flex-end;">
+              <button class="btn btn-primary" id="btnLearnContinue">Tiếp tục (Enter) →</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="learnRoundDone" class="empty-state" style="display:none;"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: RESULTS ==================== -->
+    <section id="view-result" class="view">
+      <div class="result-hero" id="resultHero"></div>
+      <div class="result-breakdown-card">
+        <h3>Phân tích điểm theo 7 chuyên đề</h3>
+        <div class="topic-bars" id="resultTopicBars"></div>
+      </div>
+
+      <div class="review-controls">
+        <h3>Xem lại chi tiết từng câu</h3>
+        <div class="filter-pills" id="reviewFilterPills">
+          <button class="pill active" data-rfilter="all">Tất cả</button>
+          <button class="pill" data-rfilter="wrong">Chỉ câu sai</button>
+          <button class="pill" data-rfilter="correct">Chỉ câu đúng</button>
+          <button class="pill" data-rfilter="unanswered">Chưa trả lời</button>
+        </div>
+      </div>
+      <div class="review-list" id="reviewList"></div>
+    </section>
+
+    <!-- ==================== VIEW: STUDY BANK ==================== -->
+    <section id="view-bank" class="view">
+      <div class="section-header">
+        <div>
+          <h2>📚 Ngân hàng 404 Câu Hỏi Duy Nhất — Tra cứu &amp; Học nhanh</h2>
+          <p class="section-sub">Tìm kiếm tức thì (hoặc bấm <span class="kbd">Ctrl+K</span> mọi lúc), lọc chuyên đề hoặc đẩy sang EOS / Learn / Flashcard.</p>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" id="btnQuizFromFilter">🖥️ Luyện EOS bộ lọc này</button>
+          <button class="btn btn-secondary btn-sm" id="btnLearnFromFilter">🧠 Learn bộ lọc này</button>
+        </div>
+      </div>
+
+      <div class="bank-toolbar">
+        <input type="search" id="bankSearch" class="search-input" placeholder="Tìm từ khóa (VD: GDPR, LIME, bias, scatter, PIPEDA, BIPA, SIEM...)" />
+        <select id="bankTopic" class="select-input">
+          <option value="all">Tất cả chuyên đề</option>
+        </select>
+        <select id="bankChoose" class="select-input">
+          <option value="all">Tất cả loại câu</option>
+          <option value="1">Chọn 1 đáp án</option>
+          <option value="multi">Chọn nhiều đáp án (2–3)</option>
+          <option value="hot">Hay ra thi (≥ 3 đề)</option>
+          <option value="mistakes">Câu từng làm sai</option>
+          <option value="bookmarks">Câu đã đánh dấu</option>
+        </select>
+        <label class="toggle-chip">
+          <input type="checkbox" id="bankHideAnswers" />
+          <span>Ẩn đáp án</span>
+        </label>
+      </div>
+
+      <div class="bank-meta-bar">
+        <span id="bankCountLabel">Hiển thị 404 câu</span>
+        <div class="pagination" id="bankPaginationTop"></div>
+      </div>
+
+      <div class="bank-list" id="bankList"></div>
+      <div class="pagination center" id="bankPaginationBottom"></div>
+    </section>
+
+    <!-- ==================== VIEW: HISTORY ==================== -->
+    <section id="view-history" class="view">
+      <div class="section-header">
+        <div>
+          <h2>📊 Lịch sử thi &amp; Quản lý tiến độ</h2>
+          <p class="section-sub">Toàn bộ tiến độ (đã thuộc, câu sai, đánh dấu, điểm cao nhất từng đề) được lưu offline trên trình duyệt.</p>
+        </div>
+        <button class="btn btn-danger-outline btn-sm" id="btnResetProgress">🗑️ Xóa toàn bộ tiến độ</button>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL: EOS FINISH CONFIRMATION ==================== -->
+  <div class="modal-backdrop" id="finishModal" style="display:none;">
+    <div class="modal-content modal-sm">
+      <div class="modal-header">
+        <span>🖥️ EOS Exam — Xác nhận nộp bài</span>
+        <button class="icon-btn" id="btnCloseFinishModal" title="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="finishModalSummary" style="font-size:0.92rem; line-height:1.55;"></div>
+        <label class="eos-confirm-box">
+          <input type="checkbox" id="chkConfirmFinish" />
+          <span>I want to finish the exam</span>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-eos" id="btnCancelFinish">Quay lại làm tiếp</button>
+        <button class="btn btn-danger btn-sm" id="btnConfirmFinish" disabled>Finish Exam</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: GLOBAL CTRL+K COMMAND PALETTE ==================== -->
+  <div class="modal-backdrop" id="cmdPaletteModal" style="display:none;">
+    <div class="modal-content cmd-modal">
+      <div class="cmd-search-bar">
+        <span style="font-size:1.1rem;">🔍</span>
+        <input type="text" id="cmdSearchInput" placeholder="Gõ từ khóa tìm trong 404 câu (VD: GDPR, LIME, BIPA, SU26, scatter, bias)..." autocomplete="off" />
+        <span class="kbd">Esc</span>
+        <button class="icon-btn" id="btnCloseCmd" title="Đóng">✕</button>
+      </div>
+
+      <div id="cmdExamGuard" class="cmd-exam-guard" style="display:none;">
+        <div style="font-size:2rem;">🛡️</div>
+        <div style="font-weight:800; font-size:1.05rem;">Bạn đang trong chế độ Thi thật EOS!</div>
+        <div style="font-size:0.88rem; color:var(--text-muted); max-width:460px;">
+          Thanh tra cứu nhanh tạm khóa để giữ trải nghiệm thi thật công bằng. Nếu bạn chỉ muốn tra nhanh đáp án, bấm nút bên dưới để mở khóa.
+        </div>
+        <div style="display:flex; gap:0.6rem;">
+          <button class="btn btn-secondary" id="btnCmdGuardCancel">Quay lại bài thi</button>
+          <button class="btn btn-primary" id="btnCmdGuardUnlock">Mở khóa tra cứu</button>
+        </div>
+      </div>
+
+      <div class="cmd-split" id="cmdSplitPane">
+        <div class="cmd-results" id="cmdResultsList"></div>
+        <div class="cmd-preview" id="cmdPreviewPane"></div>
+      </div>
+
+      <div class="cmd-footer">
+        <span><span class="kbd">↑/↓</span> chọn câu · <span class="kbd">Enter</span> mở ảnh gốc · <span class="kbd">Esc</span> đóng</span>
+        <span id="cmdCountStatus">404 câu hỏi duy nhất</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: IMAGE LIGHTBOX ==================== -->
+  <div class="modal-backdrop" id="imageModal" style="display:none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div id="modalImageTitle">Ảnh đề gốc</div>
+        <button class="icon-btn" id="btnCloseModal" title="Đóng (Esc)">✕</button>
+      </div>
+      <div class="modal-body img-body">
+        <img id="modalImageEl" alt="Ảnh câu hỏi gốc từ fuexam.me" />
+      </div>
+    </div>
+  </div>
+
+  <div class="copy-toast" id="copyToast" role="status" aria-live="polite"></div>
+
+  <script src="quiz_data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

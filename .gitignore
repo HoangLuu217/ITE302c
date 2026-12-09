@@ -1,0 +1,5 @@
+_build/
+PLAN_REDESIGN.md
+.DS_Store
+Thumbs.db
+*.log
