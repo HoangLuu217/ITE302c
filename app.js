@@ -14,6 +14,8 @@
   const VI_AUTO_KEY = "ite302c_vi_auto_v1";
 
   const TRANSLATE_SVG = `<svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>`;
+  const EXPAND_SVG = `<svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
+  const COLLAPSE_SVG = `<svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
 
   const TOPIC_VI = {
     "AI Bias, Fairness & Predictive Models": "Thiên vị AI, Công bằng & Mô hình dự đoán",
@@ -690,7 +692,26 @@
     document.fonts.ready.then(() => syncAllGlassSliders({ instant: true }));
   }
 
+  let fcFocusMode = false;
+  function setFcFocusMode(enabled) {
+    fcFocusMode = !!enabled;
+    document.body.classList.toggle("fc-focus-mode", fcFocusMode);
+    ["btnFcExpandFront", "btnFcExpandBack"].forEach(id => {
+      const btn = $(id);
+      if (!btn) return;
+      btn.classList.toggle("active", fcFocusMode);
+      btn.setAttribute("aria-pressed", fcFocusMode ? "true" : "false");
+      btn.innerHTML = fcFocusMode
+        ? `${COLLAPSE_SVG}<span>Thu gọn</span>`
+        : `${EXPAND_SVG}<span>Mở rộng</span>`;
+    });
+    if (!fcFocusMode) {
+      requestAnimationFrame(() => syncAllGlassSliders({ instant: true }));
+    }
+  }
+
   function showView(name, { pushHash = true } = {}) {
+    if (name !== "flashcard" && fcFocusMode) setFcFocusMode(false);
     if (name !== "quiz") pauseTimer();
     else if (session && session.mode === "exam" && !session.finished && session.timeLeftSec > 0) startExamTimer();
 
@@ -3010,6 +3031,12 @@
   };
   $("btnFcImageFront").addEventListener("click", openFcImg);
   $("btnFcImageBack").addEventListener("click", openFcImg);
+  const onFcExpandClick = (e) => {
+    e.stopPropagation();
+    setFcFocusMode(!fcFocusMode);
+  };
+  $("btnFcExpandFront").addEventListener("click", onFcExpandClick);
+  $("btnFcExpandBack").addEventListener("click", onFcExpandClick);
 
   // Learn Mode Controls
   $("learnSourceSelect").addEventListener("change", () => { initLearnPool($("learnSourceSelect").value); closeMobileDrawer(); });
@@ -3161,8 +3188,10 @@
     }
 
     if (view === "flashcard" && fc && fc.queue.length) {
-      if (e.key === " " || e.code === "Space") { e.preventDefault(); fcFlip(); }
+      if (e.key === "Escape" && fcFocusMode) { e.preventDefault(); setFcFocusMode(false); }
+      else if (e.key === " " || e.code === "Space") { e.preventDefault(); fcFlip(); }
       else if (key === "t") { e.preventDefault(); setFcFrontMode(fcFrontMode === "image" ? "text" : "image"); }
+      else if (key === "f") { e.preventDefault(); setFcFocusMode(!fcFocusMode); }
       else if (key === "1") { e.preventDefault(); fcMarkDontKnow(); }
       else if (key === "2") { e.preventDefault(); fcMarkKnow(); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); $("btnFcPrev").click(); }
