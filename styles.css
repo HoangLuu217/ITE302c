@@ -269,6 +269,16 @@ mark {
   flex-shrink: 0;
 }
 .brand-logo-fpt svg { display: block; }
+.brand-logo-img {
+  display: block;
+  height: 26px;
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.16));
+  user-select: none;
+  pointer-events: none;
+}
+.brand-logo-drawer { height: 22px; }
 .brand-text { display: flex; flex-direction: column; }
 .brand-title { font-weight: 800; font-size: 1.02rem; letter-spacing: -0.02em; line-height: 1.1; color: var(--text); }
 
@@ -2028,6 +2038,7 @@ html[data-theme="dark"] .glass-slider-lens::after {
   .show-mobile-inline { display: inline; }
 
   .brand-logo-fpt svg { width: 58px; height: 22px; }
+  .brand-logo-img { height: 23px; }
   .brand-title { font-size: 0.94rem; }
   .container { padding: 0.7rem 0.65rem 5.4rem; }
 
