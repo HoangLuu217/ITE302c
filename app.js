@@ -692,9 +692,49 @@
     document.fonts.ready.then(() => syncAllGlassSliders({ instant: true }));
   }
 
+  function getFullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function isDesktopFullscreenCapable() {
+    const el = document.documentElement;
+    if (!el || (!el.requestFullscreen && !el.webkitRequestFullscreen)) return false;
+    const isTouchOnly = window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+    if (isTouchOnly) return false;
+    const hasFinePointer = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    return hasFinePointer || !isMobileLayout();
+  }
+
+  function requestDocFullscreen() {
+    const el = document.documentElement;
+    try {
+      const res = el.requestFullscreen
+        ? el.requestFullscreen()
+        : (el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null);
+      if (res && typeof res.catch === "function") {
+        res.catch(() => { fcEnteredFullscreen = false; });
+      }
+    } catch (e) {
+      fcEnteredFullscreen = false;
+    }
+  }
+
+  function exitDocFullscreen() {
+    if (!getFullscreenElement()) return;
+    try {
+      const res = document.exitFullscreen
+        ? document.exitFullscreen()
+        : (document.webkitExitFullscreen ? document.webkitExitFullscreen() : null);
+      if (res && typeof res.catch === "function") res.catch(() => {});
+    } catch (e) {}
+  }
+
   let fcFocusMode = false;
-  function setFcFocusMode(enabled) {
+  let fcEnteredFullscreen = false;
+
+  function setFcFocusMode(enabled, { syncFullscreen = true } = {}) {
     fcFocusMode = !!enabled;
+    document.documentElement.classList.toggle("fc-focus-mode", fcFocusMode);
     document.body.classList.toggle("fc-focus-mode", fcFocusMode);
     ["btnFcExpandFront", "btnFcExpandBack"].forEach(id => {
       const btn = $(id);
@@ -705,10 +745,35 @@
         ? `${COLLAPSE_SVG}<span>Thu gọn</span>`
         : `${EXPAND_SVG}<span>Mở rộng</span>`;
     });
+
+    if (syncFullscreen) {
+      if (fcFocusMode) {
+        if (isDesktopFullscreenCapable() && !getFullscreenElement()) {
+          fcEnteredFullscreen = true;
+          requestDocFullscreen();
+        }
+      } else {
+        const shouldExitFs = fcEnteredFullscreen && !!getFullscreenElement();
+        fcEnteredFullscreen = false;
+        if (shouldExitFs) exitDocFullscreen();
+      }
+    }
+
     if (!fcFocusMode) {
       requestAnimationFrame(() => syncAllGlassSliders({ instant: true }));
     }
   }
+
+  function handleFullscreenChange() {
+    const isFs = !!getFullscreenElement();
+    if (!isFs && fcFocusMode && fcEnteredFullscreen) {
+      fcEnteredFullscreen = false;
+      setFcFocusMode(false, { syncFullscreen: false });
+    }
+    requestAnimationFrame(() => syncAllGlassSliders({ instant: true }));
+  }
+  document.addEventListener("fullscreenchange", handleFullscreenChange);
+  document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
 
   function showView(name, { pushHash = true } = {}) {
     if (name !== "flashcard" && fcFocusMode) setFcFocusMode(false);
@@ -726,10 +791,12 @@
     if (name === "history") renderHistory();
     if (name === "flashcard") {
       if (!fc) initFlashcardDeck("all", null, { skipSync: true });
+      else if (fc.allCards.length === 0) initFlashcardDeck(fc.sourceKey, null, { skipSync: true });
       else renderFlashcard({ skipSync: true });
     }
     if (name === "learn") {
       if (!learn) initLearnPool("all", { skipSync: true });
+      else if (learn.pool.length === 0) initLearnPool(learn.sourceKey, { skipSync: true });
       else renderLearnQuestion({ skipSync: true });
     }
 
@@ -876,6 +943,7 @@
     if (key === "bookmarks") return DATA.unique_questions.filter(q => progress.bookmarks[q.cid]);
     if (key === "multi") return DATA.unique_questions.filter(q => q.choose > 1);
     if (key === "unmastered") return DATA.unique_questions.filter(q => !progress.mastered[q.cid]);
+    if (key === "mastered") return DATA.unique_questions.filter(q => progress.mastered[q.cid]);
     if (key.startsWith("topic:")) {
       const t = key.slice(6);
       return DATA.unique_questions.filter(q => q.topic === t);
@@ -894,9 +962,10 @@
       <optgroup label="Bộ lọc nhanh">
         <option value="all">Toàn bộ 404 câu duy nhất</option>
         <option value="unmastered">Câu chưa thuộc</option>
+        <option value="mastered">Câu đã nhớ</option>
         <option value="hot">Câu hay ra thi ≥ 3 đề (${hotCnt} câu)</option>
         <option value="mistakes">Câu từng làm sai</option>
-        <option value="bookmarks">Câu đã đánh dấu</option>
+        <option value="bookmarks">Câu đã lưu</option>
         <option value="multi">Câu chọn nhiều đáp án (${multiCnt} câu)</option>
       </optgroup>
       <optgroup label="7 Chuyên đề ITE302c">
@@ -1993,6 +2062,7 @@
   function fcMarkDontKnow() {
     if (!fc || !fc.queue.length) return;
     const q = fc.queue[fc.idx];
+    delete progress.mastered[q.cid];
     progress.mistakes[q.cid] = (progress.mistakes[q.cid] || 0) + 1;
     saveProgress();
 
@@ -2505,6 +2575,7 @@
       if (ch === "1" && q.choose !== 1) return false;
       if (ch === "multi" && q.choose <= 1) return false;
       if (ch === "hot" && q.appearances < 3) return false;
+      if (ch === "mastered" && !progress.mastered[q.cid]) return false;
       if (ch === "mistakes" && !progress.mistakes[q.cid]) return false;
       if (ch === "bookmarks" && !progress.bookmarks[q.cid]) return false;
       if (kw) {
@@ -2914,8 +2985,8 @@
   });
   $("btnBookmarks").addEventListener("click", () => {
     const qs = DATA.unique_questions.filter(q => progress.bookmarks[q.cid]);
-    if (!qs.length) { alert("Bạn chưa đánh dấu câu nào."); return; }
-    startSession({ title: `Câu đã đánh dấu (${qs.length} câu)`, mode: "practice", examSlug: null, questions: qs });
+    if (!qs.length) { alert("Bạn chưa lưu câu nào."); return; }
+    startSession({ title: `Câu đã lưu (${qs.length} câu)`, mode: "practice", examSlug: null, questions: qs });
   });
   $("btnMultiSelect").addEventListener("click", () => {
     const qs = DATA.unique_questions.filter(q => q.choose > 1);
@@ -3096,7 +3167,7 @@
     showView("learn");
   });
   $("btnResetProgress").addEventListener("click", () => {
-    if (!confirm("Xóa toàn bộ lịch sử thi, thống kê câu đúng/sai, đánh dấu và phiên học đang lưu?")) return;
+    if (!confirm("Xóa toàn bộ lịch sử thi, thống kê câu đúng/sai, câu đã lưu và phiên học đang lưu?")) return;
     progress = { mastered: {}, mistakes: {}, bookmarks: {}, examBest: {}, history: [] };
     pauseTimer();
     session = null;
@@ -3187,11 +3258,12 @@
       return;
     }
 
-    if (view === "flashcard" && fc && fc.queue.length) {
-      if (e.key === "Escape" && fcFocusMode) { e.preventDefault(); setFcFocusMode(false); }
-      else if (e.key === " " || e.code === "Space") { e.preventDefault(); fcFlip(); }
+    if (view === "flashcard") {
+      if (e.key === "Escape" && fcFocusMode) { e.preventDefault(); setFcFocusMode(false); return; }
+      if (key === "f") { e.preventDefault(); setFcFocusMode(!fcFocusMode); return; }
+      if (!fc || !fc.queue.length) return;
+      if (e.key === " " || e.code === "Space") { e.preventDefault(); fcFlip(); }
       else if (key === "t") { e.preventDefault(); setFcFrontMode(fcFrontMode === "image" ? "text" : "image"); }
-      else if (key === "f") { e.preventDefault(); setFcFocusMode(!fcFocusMode); }
       else if (key === "1") { e.preventDefault(); fcMarkDontKnow(); }
       else if (key === "2") { e.preventDefault(); fcMarkKnow(); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); $("btnFcPrev").click(); }

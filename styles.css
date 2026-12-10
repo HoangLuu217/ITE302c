@@ -1344,10 +1344,19 @@ html[data-theme="dark"] .glass-slider-lens::after {
 }
 .fc-back { transform: rotateY(180deg); background: var(--glass-bg-elev); }
 
-/* Flashcard Focus / Expand Mode (Hide header & chrome, lock to exact 100dvh viewport) */
+/* Flashcard Focus / Expand Mode (Hide header & chrome, full-screen 100vw x 100dvh) */
+html.fc-focus-mode {
+  height: 100%;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+html::backdrop {
+  background: var(--bg);
+}
 body.fc-focus-mode {
   height: 100dvh;
   max-height: 100dvh;
+  min-height: 0;
   overflow: hidden;
 }
 body.fc-focus-mode .topbar,
@@ -1357,14 +1366,15 @@ body.fc-focus-mode #mobileLiquidDock {
   display: none !important;
 }
 body.fc-focus-mode .container {
-  max-width: 1260px;
+  max-width: none;
+  width: 100%;
   height: 100dvh;
   max-height: 100dvh;
   padding:
-    max(0.75rem, env(safe-area-inset-top, 0px))
-    max(1.25rem, env(safe-area-inset-right, 0px))
-    max(0.95rem, env(safe-area-inset-bottom, 0px))
-    max(1.25rem, env(safe-area-inset-left, 0px));
+    max(0.65rem, env(safe-area-inset-top, 0px))
+    max(1rem, env(safe-area-inset-right, 0px))
+    max(0.8rem, env(safe-area-inset-bottom, 0px))
+    max(1rem, env(safe-area-inset-left, 0px));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1442,6 +1452,11 @@ body.fc-focus-mode .fc-front-img-wrap img {
   height: calc(100% - 8px);
   max-height: none;
   object-fit: contain;
+}
+body.fc-focus-mode .vi-fc-img-box {
+  flex: 0 1 auto;
+  max-height: 36%;
+  overflow-y: auto;
 }
 body.fc-focus-mode .fc-text-copy-zone,
 body.fc-focus-mode #fcBackCopyZone {
