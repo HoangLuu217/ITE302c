@@ -1420,12 +1420,70 @@
       try { localStorage.setItem(SHELF_KEY, JSON.stringify(shelfSlugs)); } catch (e) {}
     }
 
+    // Pre-bake soft Gaussian book shadow sprites once (eliminates 16 live CSS filter:blur passes per frame!)
+    function createShadowSprite(color) {
+      try {
+        const c = document.createElement("canvas");
+        const cw = 128;
+        const ch = 160;
+        c.width = cw;
+        c.height = ch;
+        const ctx = c.getContext("2d");
+        if (!ctx) return "";
+        const padX = 22;
+        const padY = 22;
+        const rw = cw - padX * 2;
+        const rh = ch - padY * 2;
+        const r = 6;
+        const off = 1000;
+        const x = padX - off;
+        const y = padY;
+        ctx.save();
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 17;
+        ctx.shadowOffsetX = off;
+        ctx.shadowOffsetY = 0;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + rw - r, y);
+        ctx.quadraticCurveTo(x + rw, y, x + rw, y + r);
+        ctx.lineTo(x + rw, y + rh - r);
+        ctx.quadraticCurveTo(x + rw, y + rh, x + rw - r, y + rh);
+        ctx.lineTo(x + r, y + rh);
+        ctx.quadraticCurveTo(x, y + rh, x, y + rh - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        return `url("${c.toDataURL("image/png")}")`;
+      } catch (e) {
+        return "";
+      }
+    }
+    const shLightImg = createShadowSprite("rgba(30, 58, 95, 0.28)");
+    const shDarkImg = createShadowSprite("rgba(0, 0, 0, 0.65)");
+    if (shLightImg) room.style.setProperty("--fr-shadow-img-light", shLightImg);
+    if (shDarkImg) room.style.setProperty("--fr-shadow-img-dark", shDarkImg);
+
     // State
     let W = room.clientWidth || 1100;
     let H = room.clientHeight || 740;
     let BW = 136;
     let BH = BW * 1.327;
     let BD = BW * 0.085;
+    let SS = 1.5;
+    let roomRect = null;
+    let roomRectDirty = true;
+
+    function getRoomRect() {
+      if (roomRectDirty || !roomRect) {
+        roomRect = room.getBoundingClientRect();
+        roomRectDirty = false;
+      }
+      return roomRect;
+    }
 
     let layout = "orbit"; // "orbit" | "grid"
     let focusIdx = null;
@@ -1444,6 +1502,8 @@
     let pointerInside = false;
     let isCoarsePointer = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
     let hoverIdx = null;
+    let tooltipIdx = -1;
+    let tooltipVisible = false;
 
     // Drag book / drag stage state
     let dragBook = null; // { idx, pointerId, startX, startY, lastX, lastY, lastT, vx, vy, moved, curX, curY }
@@ -1452,6 +1512,7 @@
     // Superellipse arc-length table
     let ringSamples = [];
     let ringCum = [];
+    const ringPt = { x: 0, y: 0 };
     function rebuildRingPath() {
       const N = 720;
       const rx = (W < 760 ? 0.44 : 0.415) * W;
@@ -1478,10 +1539,14 @@
       }
     }
 
-    function sampleRingAt(uRaw) {
+    function sampleRingAt(uRaw, out) {
       const u = ((uRaw % 1) + 1) % 1;
       const N = ringSamples.length - 1;
-      if (N <= 0) return { x: 0, y: 0 };
+      if (N <= 0) {
+        out.x = 0;
+        out.y = 0;
+        return out;
+      }
       let lo = 0;
       let hi = N;
       while (lo < hi) {
@@ -1495,29 +1560,34 @@
       const f = (u - ringCum[i0]) / span;
       const p0 = ringSamples[i0];
       const p1 = ringSamples[i1];
-      return {
-        x: p0.x + (p1.x - p0.x) * f,
-        y: p0.y + (p1.y - p0.y) * f,
-      };
+      out.x = p0.x + (p1.x - p0.x) * f;
+      out.y = p0.y + (p1.y - p0.y) * f;
+      return out;
     }
 
     function measureStage() {
       const rect = room.getBoundingClientRect();
+      roomRect = rect;
+      roomRectDirty = false;
       if (rect.width < 40 || rect.height < 40) return;
       W = rect.width;
       H = rect.height;
       if (W < 760) {
         BW = Math.min(W * 0.27, 118);
+        SS = 1.25;
       } else if (isFullscreen) {
         BW = Math.max(122, Math.min(W * 0.114, 196));
+        SS = 1.5;
       } else {
         BW = Math.max(102, Math.min(W * 0.106, 150));
+        SS = 1.5;
       }
       BH = BW * 1.327;
       BD = BW * 0.085;
       room.style.setProperty("--bw", `${BW.toFixed(1)}px`);
       room.style.setProperty("--bh", `${BH.toFixed(1)}px`);
       room.style.setProperty("--bd", `${BD.toFixed(1)}px`);
+      room.style.setProperty("--fr-ss", String(SS));
       rebuildRingPath();
     }
 
@@ -1563,8 +1633,6 @@
       el.style.setProperty("--spine-bg", it.theme.spine);
       el.style.setProperty("--endpaper-bg", it.theme.end);
       el.style.setProperty("--cover-ink", it.theme.ink);
-      el.style.setProperty("--open", "0");
-      el.style.setProperty("--gx", "0");
 
       const numStr = `NO. ${String(i + 1).padStart(2, "0")}`;
       el.innerHTML = `
@@ -1595,6 +1663,7 @@
           <div class="b-face b-front">
             <div class="cv">
               ${buildCoverArtSvg(it.theme)}
+              <div class="cv-sheen" aria-hidden="true"></div>
               <div class="cv-top">
                 <span>${numStr}</span>
                 <span class="cv-pill">${escHtml(it.typeLabel)}</span>
@@ -1657,7 +1726,8 @@
         }
         if (focusIdx !== null) return;
 
-        const rect = room.getBoundingClientRect();
+        roomRectDirty = true;
+        const rect = getRoomRect();
         const px = e.clientX - rect.left;
         const py = e.clientY - rect.top;
         dragBook = {
@@ -1675,14 +1745,17 @@
           curY: py,
         };
         hoverIdx = null;
-        tooltipEl.classList.remove("show");
+        if (tooltipVisible) {
+          tooltipVisible = false;
+          tooltipEl.classList.remove("show");
+        }
         el.classList.add("is-dragging");
         try { el.setPointerCapture(e.pointerId); } catch (err) {}
       });
 
       el.addEventListener("pointermove", (e) => {
         if (!dragBook || dragBook.idx !== i || dragBook.pointerId !== e.pointerId) return;
-        const rect = room.getBoundingClientRect();
+        const rect = getRoomRect();
         const px = e.clientX - rect.left;
         const py = e.clientY - rect.top;
         const now = performance.now();
@@ -1731,6 +1804,8 @@
         item: it,
         el,
         sh,
+        frontEl: el.querySelector(".b-front"),
+        sheenEl: el.querySelector(".cv-sheen"),
         active: true,
         baseTilt: it.baseTilt,
         seed: it.seed,
@@ -1739,8 +1814,30 @@
         p: { x: W * 0.5, y: H * 0.52, z: -40, rx: 0, ry: 0, rz: it.baseTilt, s: 0.15, o: 0, open: 0 },
         v: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 0, o: 0, open: 0 },
         t: { x: W * 0.5, y: H * 0.52, z: 0, rx: 0, ry: 0, rz: it.baseTilt, s: 1, o: 1, open: 0 },
+        _lastZ: -1,
+        _lastO: "",
+        _lastOpen: 0,
+        _lastGx: 0,
+        _lastHidden: false,
+        _hasInterior: false,
+        _isOpen: false,
+        _lastTx: "",
+        _lastShO: "",
+        _lastShTx: "",
       };
     });
+
+    // Cached active index list & O(1) slot lookup (avoids per-frame filter + indexOf)
+    let cachedActiveList = ringOrder.slice();
+    const slotOf = new Int16Array(items.length);
+    function rebuildActiveCache() {
+      cachedActiveList = ringOrder.filter(idx => books[idx].active);
+      slotOf.fill(-1);
+      for (let s = 0; s < cachedActiveList.length; s++) {
+        slotOf[cachedActiveList[s]] = s;
+      }
+    }
+    rebuildActiveCache();
 
     // Category filter chips
     const chipDefs = [
@@ -1765,7 +1862,7 @@
     });
 
     function getActiveIndices() {
-      return ringOrder.filter(idx => books[idx].active);
+      return cachedActiveList;
     }
 
     function applyFilters() {
@@ -1782,6 +1879,7 @@
           b.v.rz += (Math.random() - 0.5) * 90;
         }
       });
+      rebuildActiveCache();
     }
 
     // Inline 3D Mini Book in Headline (auto-flips every 2.6s, click shuffles ring!)
@@ -1825,6 +1923,7 @@
       e.stopPropagation();
       // Shuffle ring order & tilts and kick spring velocities!
       ringOrder = shuffleArray(ringOrder);
+      rebuildActiveCache();
       books.forEach(b => {
         b.baseTilt = (Math.random() * 2 - 1) * 19;
         b.v.rz += (Math.random() - 0.5) * 260;
@@ -1864,6 +1963,7 @@
         ? `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`
         : `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
       fsBtn.title = isFullscreen ? "Thu nhỏ phòng sách (Esc)" : "Mở rộng phòng sách toàn màn hình";
+      syncRunning();
       requestAnimationFrame(() => measureStage());
     }
     fsBtn.addEventListener("click", () => setFullscreen(!isFullscreen));
@@ -2145,7 +2245,10 @@
       focusIdx = bookIdx;
       focusOpenManual = false; // start closed, swing open at 650ms!
       hoverIdx = null;
-      tooltipEl.classList.remove("show");
+      if (tooltipVisible) {
+        tooltipVisible = false;
+        tooltipEl.classList.remove("show");
+      }
       searchDrop.classList.remove("open");
       shelfDrop.classList.remove("open");
       room.classList.add("is-focus");
@@ -2191,21 +2294,31 @@
     nextBtn.addEventListener("click", () => stepFocus(1));
 
     // Empty stage interactions: cursor parallax, drag-to-spin, passive wheel spin, click-bg-to-close
+    room.addEventListener("pointerenter", () => {
+      roomRectDirty = true;
+    });
+
     room.addEventListener("pointermove", (e) => {
       if (e.pointerType === "touch") return;
-      const rect = room.getBoundingClientRect();
+      const rect = getRoomRect();
       mx = Math.max(0, Math.min(1, (e.clientX - rect.left) / (rect.width || 1)));
       my = Math.max(0, Math.min(1, (e.clientY - rect.top) / (rect.height || 1)));
       pointerInside = true;
 
       if (hoverIdx !== null && focusIdx === null && dragBook === null && dragStage === null) {
-        const it = items[hoverIdx];
-        const best = progress.examBest[it.ex.slug];
-        tooltipEl.innerHTML = `${escHtml(it.ex.title)}<span>${best ? (best.pct / 10).toFixed(1) + "đ" : "60 câu"}</span>`;
-        tooltipEl.style.left = `${e.clientX - rect.left}px`;
-        tooltipEl.style.top = `${e.clientY - rect.top}px`;
-        tooltipEl.classList.add("show");
-      } else {
+        if (tooltipIdx !== hoverIdx) {
+          tooltipIdx = hoverIdx;
+          const it = items[hoverIdx];
+          const best = progress.examBest[it.ex.slug];
+          tooltipEl.innerHTML = `${escHtml(it.ex.title)}<span>${best ? (best.pct / 10).toFixed(1) + "đ" : "60 câu"}</span>`;
+        }
+        tooltipEl.style.transform = `translate3d(${(e.clientX - rect.left).toFixed(1)}px, ${(e.clientY - rect.top).toFixed(1)}px, 0) translate(-50%, -135%)`;
+        if (!tooltipVisible) {
+          tooltipVisible = true;
+          tooltipEl.classList.add("show");
+        }
+      } else if (tooltipVisible) {
+        tooltipVisible = false;
         tooltipEl.classList.remove("show");
       }
     });
@@ -2213,7 +2326,10 @@
     room.addEventListener("pointerleave", () => {
       pointerInside = false;
       hoverIdx = null;
-      tooltipEl.classList.remove("show");
+      if (tooltipVisible) {
+        tooltipVisible = false;
+        tooltipEl.classList.remove("show");
+      }
     });
 
     stage.addEventListener("pointerdown", (e) => {
@@ -2221,7 +2337,8 @@
       if (e.target.closest(".fr-book")) return;
       shelfDrop.classList.remove("open");
       searchDrop.classList.remove("open");
-      const rect = room.getBoundingClientRect();
+      roomRectDirty = true;
+      const rect = getRoomRect();
       const px = e.clientX - rect.left;
       const py = e.clientY - rect.top;
       dragStage = { pointerId: e.pointerId, startX: px, startY: py, lastX: px, moved: false };
@@ -2231,7 +2348,7 @@
 
     stage.addEventListener("pointermove", (e) => {
       if (!dragStage || dragStage.pointerId !== e.pointerId) return;
-      const rect = room.getBoundingClientRect();
+      const rect = getRoomRect();
       const px = e.clientX - rect.left;
       const py = e.clientY - rect.top;
       const dx = px - dragStage.lastX;
@@ -2307,22 +2424,23 @@
         ? `16 đề · Đã thi ${doneExams}/16`
         : `16 đề · 960 câu`;
 
+      tooltipIdx = -1;
       renderShelfUI(false);
       if (focusIdx !== null) renderFocusPanel(false);
     }
 
-    // Spring Physics Engine (exact stiffness & damping, 4 substeps per frame)
-    const KEYS = ["x", "y", "z", "rx", "ry", "rz", "s", "o", "open"];
-    const STIFF = { x: 120, y: 120, z: 140, rx: 160, ry: 160, rz: 120, s: 170, o: 90, open: 110 };
-    const DAMP  = { x: 17,  y: 17,  z: 20,  rx: 18,  ry: 18,  rz: 15,  s: 21,  o: 19, open: 20 };
+    // Pre-allocated depth sort table (zero per-frame allocations)
+    const order = items.map((_, i) => ({ i, depth: 0 }));
 
     let rafId = 0;
     let lastNow = 0;
     let elapsed = 0;
+    let isHomeActive = true;
+    let isInViewport = true;
+    let isPageVisible = !document.hidden;
 
     function computeTargets(tSec) {
-      const activeList = getActiveIndices();
-      const nActive = activeList.length;
+      const nActive = cachedActiveList.length;
       const isMobile = W < 760;
       const cx = W * 0.5;
       const cy = H * 0.53;
@@ -2346,36 +2464,43 @@
       const cellW = BW * gridScale * 1.16;
       const cellH = BH * gridScale * 1.16;
       const gridTopY = (isMobile ? H * 0.68 : H * 0.695) - ((rows - 1) * cellH) / 2;
+      const invActive = 1 / Math.max(1, nActive);
+      const phaseNorm = phase / (Math.PI * 2);
+      const clearHalfW = 0.24 * W;
+      const clearLift = isFullscreen ? (0.12 * H + 0.22 * BH) : (0.06 * H + 0.12 * BH);
+      const repelR = 1.25 * BW;
 
-      books.forEach((b, i) => {
+      for (let i = 0; i < books.length; i++) {
+        const b = books[i];
+        const t = b.t;
         if (!b.released && elapsed >= b.releaseAt) b.released = true;
 
         // Intro hold at center before staggered burst
         if (!b.released) {
-          b.t.x = W * 0.5;
-          b.t.y = H * 0.52;
-          b.t.z = -40;
-          b.t.rx = 0;
-          b.t.ry = 0;
-          b.t.rz = b.baseTilt;
-          b.t.s = 0.15;
-          b.t.o = 0;
-          b.t.open = 0;
-          return;
+          t.x = W * 0.5;
+          t.y = H * 0.52;
+          t.z = -40;
+          t.rx = 0;
+          t.ry = 0;
+          t.rz = b.baseTilt;
+          t.s = 0.15;
+          t.o = 0;
+          t.open = 0;
+          continue;
         }
 
         // Dragged book follows pointer tightly
         if (dragBook && dragBook.idx === i) {
-          b.t.x = dragBook.curX;
-          b.t.y = dragBook.curY;
-          b.t.z = 110;
-          b.t.s = 1.1;
-          b.t.o = 1;
-          b.t.rz = b.baseTilt + Math.max(-35, Math.min(35, dragBook.vx * 2.2));
-          b.t.ry = Math.max(-32, Math.min(32, dragBook.vx * 3));
-          b.t.rx = Math.max(-28, Math.min(28, -dragBook.vy * 3));
-          b.t.open = 0.04;
-          return;
+          t.x = dragBook.curX;
+          t.y = dragBook.curY;
+          t.z = 110;
+          t.s = 1.1;
+          t.o = 1;
+          t.rz = b.baseTilt + Math.max(-35, Math.min(35, dragBook.vx * 2.2));
+          t.ry = Math.max(-32, Math.min(32, dragBook.vx * 3));
+          t.rx = Math.max(-28, Math.min(28, -dragBook.vy * 3));
+          t.open = 0.04;
+          continue;
         }
 
         // Focus Mode
@@ -2383,53 +2508,53 @@
           if (i === focusIdx) {
             if (isMobile) {
               const sFocus = Math.min(1.18, (0.31 * H) / BH, (0.44 * W) / BW);
-              b.t.s = sFocus;
-              b.t.x = W * 0.5 + (focusOpenManual ? BW * sFocus * 0.44 : 0);
-              b.t.y = H * 0.27;
+              t.s = sFocus;
+              t.x = W * 0.5 + (focusOpenManual ? BW * sFocus * 0.44 : 0);
+              t.y = H * 0.27;
             } else {
               const maxScaleByWidth = (0.52 * W - 46) / (2.02 * BW);
               const sFocus = Math.min(1.58, (0.55 * H) / BH, maxScaleByWidth);
-              b.t.s = Math.max(0.75, sFocus);
-              b.t.x = Math.max(BW * b.t.s * 1.48 + 24, 0.52 * W - (BW * b.t.s) / 2 - 22);
-              b.t.y = H * 0.50;
+              t.s = Math.max(0.75, sFocus);
+              t.x = Math.max(BW * t.s * 1.48 + 24, 0.52 * W - (BW * t.s) / 2 - 22);
+              t.y = H * 0.50;
             }
-            b.t.z = 120;
-            b.t.rz = 0;
-            b.t.rx = (my - 0.5) * -3.5;
-            b.t.ry = -4 + (mx - 0.5) * 6;
-            b.t.o = 1;
-            b.t.open = focusOpenManual ? 0.92 : 0.06;
+            t.z = 120;
+            t.rz = 0;
+            t.rx = (my - 0.5) * -3.5;
+            t.ry = -4 + (mx - 0.5) * 6;
+            t.o = 1;
+            t.open = focusOpenManual ? 0.92 : 0.06;
           } else {
             // Fly other books radially outward and fade out
             const ang = Math.atan2(b.p.y - H * 0.5, b.p.x - W * 0.5) || (i * 0.4);
-            b.t.x = W * 0.5 + Math.cos(ang) * W * 0.68;
-            b.t.y = H * 0.5 + Math.sin(ang) * H * 0.68;
-            b.t.z = -90;
-            b.t.rx = 0;
-            b.t.ry = 0;
-            b.t.rz = b.baseTilt * 1.6;
-            b.t.s = 0.72;
-            b.t.o = 0;
-            b.t.open = 0;
+            t.x = W * 0.5 + Math.cos(ang) * W * 0.68;
+            t.y = H * 0.5 + Math.sin(ang) * H * 0.68;
+            t.z = -90;
+            t.rx = 0;
+            t.ry = 0;
+            t.rz = b.baseTilt * 1.6;
+            t.s = 0.72;
+            t.o = 0;
+            t.open = 0;
           }
-          return;
+          continue;
         }
 
         // Filtered-out inactive book falls below screen
         if (!b.active) {
-          b.t.x = b.t.x || cx;
-          b.t.y = H + BH * 1.25;
-          b.t.z = -120;
-          b.t.rx = 18;
-          b.t.ry = 0;
-          b.t.rz = b.baseTilt * 2.2;
-          b.t.s = 0.6;
-          b.t.o = 0;
-          b.t.open = 0;
-          return;
+          t.x = t.x || cx;
+          t.y = H + BH * 1.25;
+          t.z = -120;
+          t.rx = 18;
+          t.ry = 0;
+          t.rz = b.baseTilt * 2.2;
+          t.s = 0.6;
+          t.o = 0;
+          t.open = 0;
+          continue;
         }
 
-        const slot = activeList.indexOf(i);
+        const slot = slotOf[i];
         const depth = 0.6 + b.seed * 0.8;
 
         if (layout === "grid") {
@@ -2450,31 +2575,30 @@
             grz = 0;
             gOpen = 0.08;
           }
-          b.t.x = gx;
-          b.t.y = gy;
-          b.t.z = gz;
-          b.t.rx = (my - 0.5) * -10;
-          b.t.ry = (mx - 0.5) * 14;
-          b.t.rz = grz;
-          b.t.s = gs;
-          b.t.o = 1;
-          b.t.open = gOpen;
-          return;
+          t.x = gx;
+          t.y = gy;
+          t.z = gz;
+          t.rx = (my - 0.5) * -10;
+          t.ry = (mx - 0.5) * 14;
+          t.rz = grz;
+          t.s = gs;
+          t.o = 1;
+          t.open = gOpen;
+          continue;
         }
 
         // ORBIT MODE (Arc-length evenly spaced superellipse)
-        const u = phase / (Math.PI * 2) + slot / Math.max(1, nActive);
-        const pt = sampleRingAt(u);
-        let ox = pt.x;
-        let oy = pt.y;
+        const u = phaseNorm + slot * invActive;
+        sampleRingAt(u, ringPt);
+        let ox = ringPt.x;
+        let oy = ringPt.y;
         let os = 1;
 
         // Top clearance for wordmark & pill search (gently rises & parts around search bar)
-        const clearHalfW = 0.24 * W;
         if (oy < 0 && Math.abs(ox) < clearHalfW) {
           const k = Math.cos((ox / clearHalfW) * (Math.PI * 0.5));
-          oy -= k * (isFullscreen ? (0.12 * H + 0.22 * BH) : (0.06 * H + 0.12 * BH));
-          ox += Math.sign(ox || 1) * k * 0.055 * W;
+          oy -= k * clearLift;
+          ox += (ox < 0 ? -1 : 1) * k * 0.055 * W;
           os *= (1 - 0.24 * k);
         }
 
@@ -2488,9 +2612,9 @@
         if (pointerInside && !isCoarsePointer && hoverIdx !== i) {
           const dx = x - pxCursor;
           const dy = y - pyCursor;
-          const dist = Math.hypot(dx, dy);
-          const repelR = 1.25 * BW;
-          if (dist > 0.001 && dist < repelR) {
+          const distSq = dx * dx + dy * dy;
+          if (distSq > 0.000001 && distSq < repelR * repelR) {
+            const dist = Math.sqrt(distSq);
             const push = (1 - dist / repelR) * 0.35 * BW;
             x += (dx / dist) * push;
             y += (dy / dist) * push;
@@ -2505,16 +2629,16 @@
           open = 0.06;
         }
 
-        b.t.x = x;
-        b.t.y = y;
-        b.t.z = z;
-        b.t.rx = (my - 0.5) * -16;
-        b.t.ry = (mx - 0.5) * 22;
-        b.t.rz = rz;
-        b.t.s = os;
-        b.t.o = 1;
-        b.t.open = open;
-      });
+        t.x = x;
+        t.y = y;
+        t.z = z;
+        t.rx = (my - 0.5) * -16;
+        t.ry = (mx - 0.5) * 22;
+        t.rz = rz;
+        t.s = os;
+        t.o = 1;
+        t.open = open;
+      }
     }
 
     function tick(now) {
@@ -2532,66 +2656,139 @@
 
       computeTargets(elapsed);
 
-      // 4-substep spring integration
-      const sub = dt / 4;
-      for (let i = 0; i < books.length; i++) {
+      // Unrolled 4-substep spring integration (zero dynamic key lookup)
+      const sub = dt * 0.25;
+      const nBooks = books.length;
+      for (let i = 0; i < nBooks; i++) {
         const b = books[i];
-        if (dragBook && dragBook.idx === i) {
-          b.p.x = b.t.x;
-          b.p.y = b.t.y;
-          b.v.x = 0;
-          b.v.y = 0;
-          for (let step = 0; step < 4; step++) {
-            for (let ki = 2; ki < KEYS.length; ki++) {
-              const k = KEYS[ki];
-              const a = (b.t[k] - b.p[k]) * STIFF[k] - b.v[k] * DAMP[k];
-              b.v[k] += a * sub;
-              b.p[k] += b.v[k] * sub;
-            }
-          }
-        } else {
-          for (let step = 0; step < 4; step++) {
-            for (let ki = 0; ki < KEYS.length; ki++) {
-              const k = KEYS[ki];
-              const a = (b.t[k] - b.p[k]) * STIFF[k] - b.v[k] * DAMP[k];
-              b.v[k] += a * sub;
-              b.p[k] += b.v[k] * sub;
-            }
-          }
+        const p = b.p;
+        const v = b.v;
+        const t = b.t;
+        const isDragged = dragBook && dragBook.idx === i;
+        if (isDragged) {
+          p.x = t.x;
+          p.y = t.y;
+          v.x = 0;
+          v.y = 0;
         }
+        for (let step = 0; step < 4; step++) {
+          if (!isDragged) {
+            v.x += ((t.x - p.x) * 120 - v.x * 17) * sub;
+            p.x += v.x * sub;
+            v.y += ((t.y - p.y) * 120 - v.y * 17) * sub;
+            p.y += v.y * sub;
+          }
+          v.z += ((t.z - p.z) * 140 - v.z * 20) * sub;
+          p.z += v.z * sub;
+          v.rx += ((t.rx - p.rx) * 160 - v.rx * 18) * sub;
+          p.rx += v.rx * sub;
+          v.ry += ((t.ry - p.ry) * 160 - v.ry * 18) * sub;
+          p.ry += v.ry * sub;
+          v.rz += ((t.rz - p.rz) * 120 - v.rz * 15) * sub;
+          p.rz += v.rz * sub;
+          v.s += ((t.s - p.s) * 170 - v.s * 21) * sub;
+          p.s += v.s * sub;
+          v.o += ((t.o - p.o) * 90 - v.o * 19) * sub;
+          p.o += v.o * sub;
+          v.open += ((t.open - p.open) * 110 - v.open * 20) * sub;
+          p.open += v.open * sub;
+        }
+        order[i].i = i;
+        order[i].depth = p.z + (i === focusIdx ? 500 : 0) + (isDragged ? 400 : 0) + (i === hoverIdx ? 200 : 0);
       }
 
-      // Depth-sorted z-index & DOM transforms
-      const order = books
-        .map((b, i) => ({
-          i,
-          depth: b.p.z + (i === focusIdx ? 500 : 0) + (dragBook && dragBook.idx === i ? 400 : 0) + (i === hoverIdx ? 200 : 0),
-        }))
-        .sort((a, b) => a.depth - b.depth);
+      // In-place depth sort
+      order.sort((a, b) => a.depth - b.depth);
 
-      for (let rank = 0; rank < order.length; rank++) {
+      const halfRW = BW * SS * 0.5;
+      const halfRH = BH * SS * 0.5;
+      const invSS = 1 / SS;
+      const halfBWPad = BW * 0.5 + 32;
+      const halfBHPad = BH * 0.5 + 32;
+
+      for (let rank = 0; rank < nBooks; rank++) {
         const idx = order[rank].i;
         const b = books[idx];
         const p = b.p;
-        const clampedO = Math.max(0, Math.min(1, p.o));
-        const clampedOpen = Math.max(0, Math.min(1, p.open));
+        const clampedO = p.o <= 0 ? 0 : (p.o >= 1 ? 1 : p.o);
 
-        const sc = Math.max(0.05, p.s) * 0.5;
-        b.el.style.zIndex = String(10 + rank);
-        b.el.style.opacity = clampedO.toFixed(3);
-        b.el.style.transform = `translate3d(${(p.x - BW).toFixed(2)}px, ${(p.y - BH).toFixed(2)}px, ${p.z.toFixed(2)}px) rotateZ(${p.rz.toFixed(2)}deg) rotateX(${p.rx.toFixed(2)}deg) rotateY(${p.ry.toFixed(2)}deg) scale3d(${sc.toFixed(4)}, ${sc.toFixed(4)}, ${sc.toFixed(4)})`;
-        b.el.style.setProperty("--open", clampedOpen.toFixed(4));
-        b.el.style.setProperty("--gx", (p.ry * 1.6 - p.rx * 0.8).toFixed(2));
-        b.el.classList.toggle("is-open", idx === focusIdx && clampedOpen > 0.45);
+        // Skip DOM updates for fully hidden off-screen / faded-out books
+        if (clampedO < 0.004 && b.t.o === 0) {
+          if (!b._lastHidden) {
+            b._lastHidden = true;
+            b.el.style.visibility = "hidden";
+            b.sh.style.visibility = "hidden";
+          }
+          continue;
+        }
+        if (b._lastHidden) {
+          b._lastHidden = false;
+          b.el.style.visibility = "";
+          b.sh.style.visibility = "";
+        }
 
-        // Floor shadow lifts & softens with z
-        const lift = Math.max(0, p.z);
+        const zIdx = 10 + rank;
+        if (zIdx !== b._lastZ) {
+          b._lastZ = zIdx;
+          b.el.style.zIndex = String(zIdx);
+        }
+
+        const oStr = clampedO >= 0.996 ? "" : clampedO.toFixed(3);
+        if (oStr !== b._lastO) {
+          b._lastO = oStr;
+          b.el.style.opacity = oStr;
+        }
+
+        const sc = Math.max(0.05, p.s) * invSS;
+        const tx = `translate3d(${(p.x - halfRW).toFixed(1)}px,${(p.y - halfRH).toFixed(1)}px,${p.z.toFixed(1)}px) rotateZ(${p.rz.toFixed(2)}deg) rotateX(${p.rx.toFixed(2)}deg) rotateY(${p.ry.toFixed(2)}deg) scale3d(${sc.toFixed(4)},${sc.toFixed(4)},${sc.toFixed(4)})`;
+        if (tx !== b._lastTx) {
+          b._lastTx = tx;
+          b.el.style.transform = tx;
+        }
+
+        const clampedOpen = p.open <= 0.0015 ? 0 : (p.open >= 1 ? 1 : Math.round(p.open * 1000) * 0.001);
+        const needInterior = idx === focusIdx || clampedOpen > 0;
+        if (needInterior !== b._hasInterior) {
+          b._hasInterior = needInterior;
+          b.el.classList.toggle("has-interior", needInterior);
+        }
+
+        if (clampedOpen !== b._lastOpen) {
+          b._lastOpen = clampedOpen;
+          b.frontEl.style.transform = clampedOpen === 0
+            ? ""
+            : `translateZ(calc(var(--rd) / 2)) rotateY(${(-clampedOpen * 158).toFixed(2)}deg)`;
+        }
+
+        const isOpenNow = idx === focusIdx && clampedOpen > 0.45;
+        if (isOpenNow !== b._isOpen) {
+          b._isOpen = isOpenNow;
+          b.el.classList.toggle("is-open", isOpenNow);
+        }
+
+        const gx = p.ry * 1.6 - p.rx * 0.8;
+        if (Math.abs(gx - b._lastGx) > 0.65) {
+          b._lastGx = gx;
+          b.sheenEl.style.transform = `translate3d(${gx.toFixed(1)}%,0,0)`;
+        }
+
+        // Pre-blurred floor shadow (pure GPU transform + opacity, zero blur shader pass)
+        const lift = p.z > 0 ? p.z : 0;
         const sxOff = 10 + lift * 0.22;
         const syOff = 18 + lift * 0.30;
         const shOp = clampedO * Math.max(0.12, 0.78 - lift * 0.0042);
+        const shOpStr = shOp.toFixed(2);
+        if (shOpStr !== b._lastShO) {
+          b._lastShO = shOpStr;
+          b.sh.style.opacity = shOpStr;
+        }
+
         const shScale = Math.max(0.05, p.s) * (1 + lift * 0.0012);
-        b.sh.style.opacity = shOp.toFixed(3);
-        b.sh.style.transform = `translate3d(${(p.x - BW / 2 + sxOff).toFixed(2)}px, ${(p.y - BH / 2 + syOff).toFixed(2)}px, 0px) rotateZ(${p.rz.toFixed(2)}deg) scale(${shScale.toFixed(4)})`;
+        const shTx = `translate3d(${(p.x - halfBWPad + sxOff).toFixed(1)}px,${(p.y - halfBHPad + syOff).toFixed(1)}px,0px) rotateZ(${p.rz.toFixed(2)}deg) scale(${shScale.toFixed(3)})`;
+        if (shTx !== b._lastShTx) {
+          b._lastShTx = shTx;
+          b.sh.style.transform = shTx;
+        }
       }
 
       rafId = requestAnimationFrame(tick);
@@ -2608,6 +2805,31 @@
         rafId = 0;
       }
     }
+    function syncRunning() {
+      if (isHomeActive && (isInViewport || isFullscreen) && isPageVisible) {
+        startLoop();
+        startMiniTimer();
+      } else {
+        stopLoop();
+        stopMiniTimer();
+      }
+    }
+
+    // Pause physics & mini-flip whenever scrolled off-screen or tab is backgrounded
+    if (typeof IntersectionObserver !== "undefined") {
+      const io = new IntersectionObserver((entries) => {
+        if (!entries || !entries.length) return;
+        isInViewport = entries[0].isIntersecting;
+        if (isInViewport) roomRectDirty = true;
+        syncRunning();
+      }, { threshold: 0.01 });
+      io.observe(room);
+    }
+    document.addEventListener("visibilitychange", () => {
+      isPageVisible = !document.hidden;
+      syncRunning();
+    });
+    window.addEventListener("scroll", () => { roomRectDirty = true; }, { passive: true });
 
     // ResizeObserver keeps stage geometry crisp on resize / viewport switch
     if (typeof ResizeObserver !== "undefined") {
@@ -2624,8 +2846,7 @@
       b.p.y = H * 0.52;
     });
     refreshProgress();
-    startLoop();
-    startMiniTimer();
+    syncRunning();
 
     return {
       refreshProgress,
@@ -2636,7 +2857,7 @@
       stepFocus,
       closeFocus,
       openFirstBook() {
-        const list = activeBookIndices();
+        const list = getActiveIndices();
         if (list.length) openFocus(list[0]);
       },
       toggleBookOpen() {
@@ -2654,19 +2875,23 @@
         phaseV = phaseV * 0.58 + dPhase * 0.24;
       },
       onEnterHome() {
+        isHomeActive = true;
+        roomRectDirty = true;
         measureStage();
         refreshProgress();
-        startLoop();
-        startMiniTimer();
+        syncRunning();
       },
       onLeaveHome() {
+        isHomeActive = false;
         if (isFullscreen) setFullscreen(false);
         if (focusIdx !== null) closeFocus();
         searchDrop.classList.remove("open");
         shelfDrop.classList.remove("open");
-        tooltipEl.classList.remove("show");
-        stopLoop();
-        stopMiniTimer();
+        if (tooltipVisible) {
+          tooltipVisible = false;
+          tooltipEl.classList.remove("show");
+        }
+        syncRunning();
       },
       handleKeydown(e) {
         if (e.key === "/") {
