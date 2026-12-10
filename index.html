@@ -46,7 +46,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20" />
+  <link rel="stylesheet" href="styles.css?v=21" />
 </head>
 <body>
   <!-- ==================== GLOBAL LIQUID GLASS TOPBAR ==================== -->
@@ -778,6 +778,191 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: XBOX / GAMEPAD CONTROLS GUIDE ==================== -->
+  <div class="modal-backdrop" id="gamepadHelpModal" style="display:none;">
+    <div class="modal-content gp-help-modal">
+      <div class="modal-header">
+        <div class="gp-modal-title">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>
+          <span>Hướng dẫn tay cầm Xbox</span>
+          <span class="badge" id="gpModalDeviceName">Tự nhận diện</span>
+        </div>
+        <button class="icon-btn" id="btnCloseGpHelp" title="Đóng (A / B / Menu)">✕</button>
+      </div>
+      <div class="modal-body gp-help-body">
+        <div class="gp-live-bar">
+          <span class="gp-live-label">Nhấn thử nút trên tay cầm (đèn trên hình sẽ sáng theo):</span>
+          <span class="gp-live-pill" id="gpLiveButtonPill">Sẵn sàng nhận nút...</span>
+        </div>
+
+        <!-- Visual Xbox Controller Diagram with Precision Callout Arrows -->
+        <div class="gp-diagram-wrap">
+          <svg class="gp-diagram-svg" viewBox="0 0 960 442" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sơ đồ nút tay cầm Xbox">
+            <defs>
+              <marker id="gpArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="currentColor" />
+              </marker>
+              <filter id="gpCtrlShadow" x="-12%" y="-12%" width="124%" height="130%">
+                <feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#000000" flood-opacity="0.34"/>
+              </filter>
+            </defs>
+
+            <!-- Studio Xbox Series X|S Controller -->
+            <image href="icons/xbox/controller.png" x="240" y="74" width="480" height="337" filter="url(#gpCtrlShadow)" />
+
+            <!-- TOP CENTER: View (8) & Menu (9) -->
+            <g class="gp-pin" data-gp-pin="8">
+              <polyline class="gp-line" points="445,50 445,161" marker-end="url(#gpArr)" />
+              <circle class="gp-dot" cx="445" cy="167" r="5" />
+              <image href="icons/xbox/view.svg" x="292" y="12" width="24" height="24" />
+              <text class="gp-lbl-t" x="322" y="23">View</text>
+              <text class="gp-lbl-s" x="322" y="38">Ảnh lớn / Cờ / Sáng-Tối</text>
+            </g>
+
+            <g class="gp-pin" data-gp-pin="9">
+              <polyline class="gp-line" points="515,50 515,161" marker-end="url(#gpArr)" />
+              <circle class="gp-dot" cx="515" cy="167" r="5" />
+              <image href="icons/xbox/menu.svg" x="506" y="12" width="24" height="24" />
+              <text class="gp-lbl-t" x="536" y="23">Menu</text>
+              <text class="gp-lbl-s" x="536" y="38">Mở / Đóng sơ đồ phím</text>
+            </g>
+
+            <!-- LEFT SIDE CALLOUTS -->
+            <g class="gp-pin" data-gp-pin="6">
+              <polyline class="gp-line" points="214,68 379,68 379,79" marker-end="url(#gpArr)" />
+              <circle class="gp-dot" cx="379" cy="84" r="5" />
+              <image href="icons/xbox/lt.svg" x="14" y="51" width="26" height="24" />
+              <text class="gp-lbl-t" x="46" y="62">LT · Tab trái</text>
+              <text class="gp-lbl-s" x="46" y="77">Đổi 5 mục chính</text>
+            </g>
+
+            <g class="gp-pin" data-gp-pin="4">
+              <polyline class="gp-line" points="214,120 335,99" marker-end="url(#gpArr)" />
+              <circle class="gp-dot" cx="341" cy="98" r="5" />
+              <image href="icons/xbox/lb.svg" x="10" y="106" width="32" height="20" />
+              <text class="gp-lbl-t" x="46" y="114">LB · Trước (←)</text>
+              <text class="gp-lbl-s" x="46" y="129">Thẻ / Câu / Trang trước</text>
+            </g>
+
+            <g class="gp-pin" data-gp-pin="10">
+              <polyline class="gp-line" points="214,182 353,169" marker-end="url(#gpArr)" />
+              <circle class="gp-dot" cx="359" cy="168" r="5" />
+              <image href="icons/xbox/ls.svg" x="14" y="167" width="24" height="24" />
+              <text class="gp-lbl-t" x="46" y="177">Cần trái / L3</text>
+              <text class="gp-lbl-s" x="46" y="192">Di chuyển · L3 Về nhà</text>
+            </g>
+
+            <g class="gp-pin" data-gp-pin="12">
+              <polyline class="gp-line" points="214,262 412,246" marker-end="url(#gpArr)" />
+              <circle class="gp-dot" cx="418" cy="245" r="5" />
+              <image href="icons/xbox/dpad.svg" x="14" y="247" width="24" height="24" />
+              <text class="gp-lbl-t" x="46" y="257">D-Pad 4 hướng</text>
+              <text class="gp-lbl-s" x="46" y="272">◀ Chưa nhớ · ▶ Đã nhớ</text>
+              <text class="gp-lbl-s" x="46" y="286">▲▼ Chọn đáp án A–D</text>
+            </g>
+
+            <!-- RIGHT SIDE CALLOUTS -->
+            <g class="gp-pin" data-gp-pin="7">
+              <polyline class="gp-line" points="744,68 581,68 581,79" marker-end="url(#gpArr)" />
+              <circle class="gp-dot" cx="581" cy="84" r="5" />
+              <image href="icons/xbox/rt.svg" x="752" y="51" width="26" height="24" />
+              <text class="gp-lbl-t" x="784" y="62">RT · Tab phải</text>
+              <text class="gp-lbl-s" x="784" y="77">Đổi 5 mục chính</text>
+            </g>
+
+            <g class="gp-pin" data-gp-pin="5">
+              <polyline class="gp-line" points="744,120 625,99" marker-end="url(#gpArr)" />
+              <circle class="gp-dot" cx="619" cy="98" r="5" />
+              <image href="icons/xbox/rb.svg" x="748" y="106" width="32" height="20" />
+              <text class="gp-lbl-t" x="784" y="114">RB · Tiếp (→)</text>
+              <text class="gp-lbl-s" x="784" y="129">Thẻ / Câu / Trang sau</text>
+            </g>
+
+            <g class="gp-pin" data-gp-pin="3">
+              <polyline class="gp-line gp-line-y" points="744,168 608,139" marker-end="url(#gpArr)" />
+              <circle class="gp-dot gp-dot-y" cx="601" cy="137" r="5" />
+              <image href="icons/xbox/y.svg" x="752" y="153" width="24" height="24" />
+              <text class="gp-lbl-t" x="784" y="163">Dịch tiếng Việt</text>
+              <text class="gp-lbl-s" x="784" y="178">Tìm nhanh (Trang chủ)</text>
+            </g>
+
+            <g class="gp-pin" data-gp-pin="1">
+              <polyline class="gp-line gp-line-b" points="744,218 640,171" marker-end="url(#gpArr)" />
+              <circle class="gp-dot gp-dot-b" cx="634" cy="168" r="5" />
+              <image href="icons/xbox/b.svg" x="752" y="203" width="24" height="24" />
+              <text class="gp-lbl-t" x="784" y="213">Lưu câu / thẻ</text>
+              <text class="gp-lbl-s" x="784" y="228">Đóng hộp thoại đang mở</text>
+            </g>
+
+            <g class="gp-pin" data-gp-pin="0">
+              <polyline class="gp-line gp-line-a" points="744,268 607,203" marker-end="url(#gpArr)" />
+              <circle class="gp-dot gp-dot-a" cx="601" cy="200" r="5" />
+              <image href="icons/xbox/a.svg" x="752" y="253" width="24" height="24" />
+              <text class="gp-lbl-t" x="784" y="263">Chọn / Lật thẻ 3D</text>
+              <text class="gp-lbl-s" x="784" y="278">Xác nhận · Tiếp tục Learn</text>
+            </g>
+
+            <g class="gp-pin" data-gp-pin="11">
+              <polyline class="gp-line" points="744,332 542,332 542,246" marker-end="url(#gpArr)" />
+              <circle class="gp-dot" cx="542" cy="239" r="5" />
+              <image href="icons/xbox/r3.svg" x="752" y="317" width="24" height="24" />
+              <text class="gp-lbl-t" x="784" y="327">Cần phải / R3</text>
+              <text class="gp-lbl-s" x="784" y="342">Cuộn trang · R3 Mở rộng</text>
+              <text class="gp-lbl-s" x="784" y="356">Kiểm tra / Nộp bài EOS</text>
+            </g>
+
+            <!-- BOTTOM CENTER: X (2) -->
+            <g class="gp-pin" data-gp-pin="2">
+              <polyline class="gp-line gp-line-x" points="480,384 480,236 564,173" marker-end="url(#gpArr)" />
+              <circle class="gp-dot gp-dot-x" cx="569" cy="168" r="5" />
+              <image href="icons/xbox/x.svg" x="392" y="394" width="24" height="24" />
+              <text class="gp-lbl-t" x="422" y="405">Ảnh ↔ Chữ / Ảnh gốc</text>
+              <text class="gp-lbl-s" x="422" y="420">Mở bìa sách 3D (Trang chủ)</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Compact Summary List (for narrow mobile screens & quick scan) -->
+        <div class="gp-help-grid">
+          <div class="gp-help-card">
+            <div class="gp-help-card-title">Flashcard 3D</div>
+            <ul class="gp-map-list">
+              <li><img class="xb-ic" src="icons/xbox/a.svg" alt="A" /><span>Lật thẻ 3D</span><img class="xb-ic" src="icons/xbox/b.svg" alt="B" /><span>Lưu thẻ</span></li>
+              <li><img class="xb-ic" src="icons/xbox/dpad-lr.svg" alt="◀▶" /><span>◀ Chưa nhớ · ▶ Đã nhớ ✓</span></li>
+              <li><img class="xb-ic xb-w" src="icons/xbox/lb.svg" alt="LB" /><img class="xb-ic xb-w" src="icons/xbox/rb.svg" alt="RB" /><span>Thẻ trước / Thẻ tiếp</span></li>
+              <li><img class="xb-ic" src="icons/xbox/y.svg" alt="Y" /><span>Dịch VI</span><img class="xb-ic" src="icons/xbox/x.svg" alt="X" /><span>Ảnh ↔ Chữ</span><img class="xb-ic" src="icons/xbox/r3.svg" alt="R3" /><span>Mở rộng</span></li>
+            </ul>
+          </div>
+
+          <div class="gp-help-card">
+            <div class="gp-help-card-title">Learn, EOS &amp; Điều hướng</div>
+            <ul class="gp-map-list">
+              <li><img class="xb-ic" src="icons/xbox/lt.svg" alt="LT" /><img class="xb-ic" src="icons/xbox/rt.svg" alt="RT" /><span>Chuyển 5 tab chính</span></li>
+              <li><img class="xb-ic" src="icons/xbox/dpad-ud.svg" alt="▲▼" /><img class="xb-ic" src="icons/xbox/ls.svg" alt="L" /><span>Chọn đáp án A–D / Di chuyển</span></li>
+              <li><img class="xb-ic" src="icons/xbox/a.svg" alt="A" /><span>Chọn · Tiếp tục</span><img class="xb-ic" src="icons/xbox/b.svg" alt="B" /><span>Lưu câu / Đóng</span></li>
+              <li><img class="xb-ic xb-w" src="icons/xbox/lb.svg" alt="LB" /><img class="xb-ic xb-w" src="icons/xbox/rb.svg" alt="RB" /><span>Câu trước / Tiếp · Trang</span><img class="xb-ic" src="icons/xbox/r3.svg" alt="R3" /><span>Kiểm tra / Nộp</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer gp-help-foot">
+        <button class="btn btn-secondary btn-sm" id="btnGpQuickSearch">Tìm nhanh</button>
+        <button class="btn btn-secondary btn-sm" id="btnGpQuickTheme">Đổi Sáng / Tối</button>
+        <button class="btn btn-secondary btn-sm" id="btnGpToggleHud">Ẩn thanh gợi ý</button>
+        <button class="btn btn-primary btn-sm" id="btnGpHelpOk">Bắt đầu dùng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FLOATING GAMEPAD HUD (AUTO-SHOWN ON CONNECT) ==================== -->
+  <div class="gp-hud" id="gamepadHud" role="region" aria-label="Gợi ý nút tay cầm" style="display:none;">
+    <button type="button" class="gp-hud-main" id="btnGpHudOpen" title="Xem đầy đủ phím tay cầm Xbox (Menu)">
+      <svg class="gp-hud-ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg>
+      <span class="gp-hud-hints" id="gpHudHints"></span>
+    </button>
+    <button type="button" class="gp-hud-close" id="btnGpHudHide" title="Ẩn thanh gợi ý (Bấm Menu trên tay cầm để mở lại)">✕</button>
+  </div>
+
   <!-- ==================== MOBILE FLOATING LIQUID GLASS TAB DOCK ==================== -->
   <div class="liquid-dock-wrap" id="mobileLiquidDock" aria-label="Thanh điều hướng nhanh">
     <nav class="liquid-dock-pill" id="dockNav">
@@ -807,6 +992,6 @@
   <div class="copy-toast" id="copyToast" role="status" aria-live="polite"></div>
 
   <script src="quiz_data.js"></script>
-  <script src="app.js?v=14"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

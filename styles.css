@@ -4092,3 +4092,271 @@ html[data-theme="dark"] .fr-ms-btn.active {
   .fr-p-btn.subtle { height: 32px; font-size: 11.5px; }
   .fr-focus-nav { bottom: 10px; }
 }
+
+/* =========================================================
+   AUTO-DETECTED XBOX / GAMEPAD SUPPORT (LIQUID GLASS HUD)
+   Invisible until a controller is connected.
+   ========================================================= */
+body.gamepad-active .gp-focus {
+  outline: 2.5px solid var(--text) !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.16), var(--shadow-sm) !important;
+  position: relative;
+  z-index: 3;
+}
+html[data-theme="light"] body.gamepad-active .gp-focus {
+  box-shadow: 0 0 0 5px rgba(0, 0, 0, 0.12), var(--shadow-sm) !important;
+}
+body.gamepad-active .fr-book.gp-focus {
+  outline-offset: 6px;
+  border-radius: 10px;
+}
+
+/* Floating Context-Aware Xbox HUD Pill */
+.gp-hud {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 65;
+  max-width: calc(100vw - 24px);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  background: var(--glass-dock-bg);
+  backdrop-filter: var(--blur-bar);
+  -webkit-backdrop-filter: var(--blur-bar);
+  border: 1px solid var(--border);
+  box-shadow: var(--glass-dock-shadow);
+  color: var(--text);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+.gp-hud-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  cursor: pointer;
+  padding: 2px 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gp-hud-main::-webkit-scrollbar { display: none; }
+.gp-hud-ic { flex-shrink: 0; opacity: 0.9; }
+.gp-hud-hints {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  white-space: nowrap;
+}
+.gp-hint-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--text-muted);
+}
+.gp-hint-item strong { color: var(--text); font-weight: 700; }
+.gp-hud-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  flex-shrink: 0;
+}
+.gp-hud-close:hover { background: var(--glass-bg-hover); color: var(--text); }
+
+/* Authentic Xbox Series X|S Button Icon Images */
+.xb-ic {
+  width: 21px;
+  height: 21px;
+  object-fit: contain;
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.28));
+  pointer-events: none;
+  user-select: none;
+}
+.xb-ic.xb-w { width: 29px; height: 19px; }
+.xb-ic.xb-t { width: 22px; height: 21px; }
+.gp-hud .xb-ic { width: 20px; height: 20px; }
+.gp-hud .xb-ic.xb-w { width: 28px; height: 18px; }
+.gp-hud .xb-ic.xb-t { width: 21px; height: 20px; }
+
+/* Gamepad Help Guide Modal + Interactive Xbox Visual Diagram */
+.gp-help-modal { max-width: 960px; }
+.gp-modal-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.gp-help-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.gp-diagram-wrap {
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--glass-bg-elev);
+  padding: 0.5rem 0.6rem;
+  overflow: hidden;
+}
+.gp-diagram-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--text);
+}
+.gp-line {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.72;
+  transition: stroke 0.14s ease, stroke-width 0.14s ease, opacity 0.14s ease;
+}
+.gp-line-a { stroke: #38c92a; opacity: 0.85; }
+.gp-line-b { stroke: #ef4444; opacity: 0.85; }
+.gp-line-x { stroke: #2ea8ff; opacity: 0.85; }
+.gp-line-y { stroke: #eab308; opacity: 0.85; }
+.gp-dot {
+  fill: var(--text);
+  stroke: var(--bg);
+  stroke-width: 2;
+  transition: transform 0.14s ease, fill 0.14s ease;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.gp-dot-a { fill: #4fe335; }
+.gp-dot-b { fill: #ff4747; }
+.gp-dot-x { fill: #2ea8ff; }
+.gp-dot-y { fill: #ffd426; }
+.gp-lbl-t {
+  fill: var(--text);
+  font-size: 13.5px;
+  font-weight: 800;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+.gp-lbl-s {
+  fill: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+.gp-pin.is-pressed .gp-line {
+  stroke: var(--text);
+  stroke-width: 3;
+  opacity: 1;
+}
+.gp-pin.is-pressed .gp-line-a { stroke: #4fe335; }
+.gp-pin.is-pressed .gp-line-b { stroke: #ff4747; }
+.gp-pin.is-pressed .gp-line-x { stroke: #2ea8ff; }
+.gp-pin.is-pressed .gp-line-y { stroke: #ffd426; }
+.gp-pin.is-pressed .gp-dot {
+  transform: scale(1.7);
+}
+.gp-pin.is-pressed .gp-lbl-t {
+  font-weight: 900;
+}
+.gp-live-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  padding: 0.55rem 0.85rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--glass-bg-elev);
+}
+.gp-live-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.gp-live-pill {
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 0.24rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--glass-bg);
+  color: var(--text);
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.gp-live-pill.pulse {
+  transform: scale(1.06);
+  background: var(--glass-pill-bg);
+  border-color: var(--glass-pill-border);
+  box-shadow: var(--glass-pill-shadow);
+}
+.gp-help-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+.gp-help-card {
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--glass-bg-elev);
+  padding: 0.8rem 0.9rem;
+}
+.gp-help-card-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 0.55rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.gp-map-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.gp-map-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.36rem;
+  flex-wrap: wrap;
+  line-height: 1.35;
+}
+.gp-help-foot {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+@media (max-width: 960px) {
+  .gp-hud {
+    bottom: calc(68px + max(0px, calc(env(safe-area-inset-bottom, 0px) - 22px)));
+  }
+  body.fc-focus-mode .gp-hud {
+    bottom: 8px;
+  }
+}
+@media (max-width: 720px) {
+  .gp-help-grid { grid-template-columns: 1fr; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .gp-hud { display: none !important; }
+}

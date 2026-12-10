@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <radialGradient id="outer" cx="40%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#4a4e57"/>
+      <stop offset="60%" stop-color="#1e2025"/>
+      <stop offset="100%" stop-color="#0a0b0d"/>
+    </radialGradient>
+    <radialGradient id="inner" cx="55%" cy="60%" r="60%">
+      <stop offset="0%" stop-color="#2b2e35"/>
+      <stop offset="100%" stop-color="#111216"/>
+    </radialGradient>
+  </defs>
+  <circle cx="16" cy="16" r="14.5" fill="url(#outer)" stroke="#626773" stroke-width="1.2"/>
+  <circle cx="16" cy="16" r="10.2" fill="url(#inner)" stroke="#4c505a" stroke-width="1"/>
+  <text x="16" y="19.8" text-anchor="middle" fill="#f8fafc" font-family="'Segoe UI', -apple-system, Roboto, Arial, sans-serif" font-weight="900" font-size="12.5">R</text>
+</svg>

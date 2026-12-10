@@ -2630,6 +2630,29 @@
     return {
       refreshProgress,
       setFullscreen,
+      isFocus: () => focusIdx !== null,
+      isFullscreen: () => isFullscreen,
+      isOrbitLayout: () => layout === "orbit",
+      stepFocus,
+      closeFocus,
+      openFirstBook() {
+        const list = activeBookIndices();
+        if (list.length) openFocus(list[0]);
+      },
+      toggleBookOpen() {
+        if (focusIdx === null) return;
+        const cur = focusOpenManual !== null ? focusOpenManual : books[focusIdx].p.open > 0.45;
+        focusOpenManual = !cur;
+        renderFocusPanel();
+      },
+      spinOrbit(delta) {
+        if (focusIdx === null && layout === "orbit") phaseV += delta;
+      },
+      rotateOrbit(dPhase) {
+        if (focusIdx !== null || layout !== "orbit") return;
+        phase += dPhase * 0.72;
+        phaseV = phaseV * 0.58 + dPhase * 0.24;
+      },
       onEnterHome() {
         measureStage();
         refreshProgress();
@@ -3100,6 +3123,7 @@
     }
     saveProgress();
     renderCurrentQuestion();
+    if (typeof gpRumble === "function") gpRumble(ok ? "ok" : "err");
   }
 
   function renderPalette() {
@@ -3904,6 +3928,7 @@
     }
     saveProgress();
     renderLearnQuestion();
+    if (typeof gpRumble === "function") gpRumble(ok ? "ok" : "err");
   }
 
   function advanceLearnQueue() {
@@ -4773,6 +4798,10 @@
       if (e.key === "Escape") closeFinishModal();
       return;
     }
+    if ($("gamepadHelpModal") && $("gamepadHelpModal").style.display === "flex") {
+      if (e.key === "Escape") { e.preventDefault(); closeGamepadHelpModal(); }
+      return;
+    }
     if ($("fcResumeModal").style.display === "flex") {
       if (e.key === "Escape") { e.preventDefault(); closeFcResumeModal({ cancelled: true }); }
       else if (e.key === "Enter") { e.preventDefault(); $("btnFcResumeContinue").click(); }
@@ -4877,6 +4906,1042 @@
     }
   });
 
+  // ==================== AUTO-DETECT XBOX / GAMEPAD CONTROLLER ENGINE ====================
+  const GP_TAB_ORDER = ["home", "learn", "flashcard", "bank", "history"];
+  const GP_BTN_NAMES = {
+    0: "A (Chọn / Lật)",
+    1: "B (Lưu / Đóng)",
+    2: "X (Ảnh / Chữ)",
+    3: "Y (Dịch VI / Tìm)",
+    4: "LB (Trước ←)",
+    5: "RB (Tiếp →)",
+    6: "LT (Tab trái)",
+    7: "RT (Tab phải)",
+    8: "View ⧉",
+    9: "Menu ≡ (Sơ đồ phím)",
+    10: "L3 (Về nhà)",
+    11: "R3 (Mở rộng / Kiểm tra)",
+    12: "D-Pad ▲",
+    13: "D-Pad ▼",
+    14: "D-Pad ◀",
+    15: "D-Pad ▶",
+  };
+
+  function xbIcon(name, extraCls = "") {
+    return `<img class="xb-ic ${extraCls}" src="icons/xbox/${name}.svg" alt="${name.toUpperCase()}" />`;
+  }
+
+  let gpConnectedIndex = null;
+  let gpConnectedName = "";
+  let gpActive = false;
+  let gpHudHiddenByUser = false;
+  let gpIntroShown = false;
+  let gpHelpIgnoreCloseUntil = 0;
+  let gpFocusEl = null;
+  let gpRafId = 0;
+  let gpIdleTimer = 0;
+  let gpLastHudKey = "";
+  let gpLiveTimer = 0;
+  let gpPinTimer = 0;
+  const gpPrevBtns = new Array(18).fill(false);
+  const gpRepeatState = { dir: null, source: null, nextAt: 0 };
+  const gpRightStickState = { prevAngle: null, mode: null };
+  let gpStickLockUntil = 0;
+
+  function getActiveGamepad() {
+    if (!navigator.getGamepads) return null;
+    const pads = navigator.getGamepads();
+    if (!pads) return null;
+    if (gpConnectedIndex !== null && pads[gpConnectedIndex] && pads[gpConnectedIndex].connected) {
+      return pads[gpConnectedIndex];
+    }
+    for (let i = 0; i < pads.length; i++) {
+      if (pads[i] && pads[i].connected) {
+        gpConnectedIndex = i;
+        return pads[i];
+      }
+    }
+    return null;
+  }
+
+  function formatGamepadName(rawId) {
+    const s = String(rawId || "").trim();
+    if (!s) return "Tay cầm chuẩn Xbox";
+    if (/xbox/i.test(s) || /xinput/i.test(s)) return "Xbox Controller";
+    if (/dualsense|ps5/i.test(s)) return "DualSense (Layout Xbox)";
+    if (/dualshock|ps4|054c/i.test(s)) return "PlayStation (Layout Xbox)";
+    if (/pro controller|nintendo/i.test(s)) return "Switch Pro (Layout Xbox)";
+    return s.replace(/\s*\([^)]*\)\s*/g, " ").trim().slice(0, 28) || "Gamepad";
+  }
+
+  function gpRumble(preset = "tick") {
+    if (!gpActive) return;
+    const gp = getActiveGamepad();
+    if (!gp || !gp.vibrationActuator || typeof gp.vibrationActuator.playEffect !== "function") return;
+    try {
+      if (preset === "tick") {
+        gp.vibrationActuator.playEffect("dual-rumble", { duration: 22, strongMagnitude: 0.0, weakMagnitude: 0.18 });
+      } else if (preset === "ok") {
+        gp.vibrationActuator.playEffect("dual-rumble", { duration: 48, strongMagnitude: 0.14, weakMagnitude: 0.34 });
+      } else if (preset === "err") {
+        gp.vibrationActuator.playEffect("dual-rumble", { duration: 60, strongMagnitude: 0.36, weakMagnitude: 0.45 });
+        setTimeout(() => {
+          const g2 = getActiveGamepad();
+          if (g2 && g2.vibrationActuator) {
+            g2.vibrationActuator.playEffect("dual-rumble", { duration: 60, strongMagnitude: 0.36, weakMagnitude: 0.45 }).catch(() => {});
+          }
+        }, 95);
+      }
+    } catch (e) {}
+  }
+
+  function setGpActive(on) {
+    gpActive = !!on;
+    document.body.classList.toggle("gamepad-active", gpActive);
+    if (!gpActive) clearGpFocus();
+  }
+
+  function clearGpFocus() {
+    if (gpFocusEl) {
+      gpFocusEl.classList.remove("gp-focus");
+      gpFocusEl = null;
+    }
+  }
+
+  function setGpFocus(el, { scroll = true } = {}) {
+    if (gpFocusEl === el) return;
+    clearGpFocus();
+    if (!el || !el.isConnected) return;
+    gpFocusEl = el;
+    gpFocusEl.classList.add("gp-focus");
+    if (scroll) {
+      try {
+        gpFocusEl.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+      } catch (e) {}
+    }
+  }
+
+  function isElementVisibleForGp(el) {
+    if (!el || el.disabled) return false;
+    if (el.getAttribute("aria-hidden") === "true") return false;
+    if (el.classList.contains("is-inactive")) return false;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 4 || rect.height < 4) return false;
+    const cs = getComputedStyle(el);
+    if (cs.display === "none" || cs.visibility === "hidden" || cs.pointerEvents === "none" || parseFloat(cs.opacity) < 0.05) {
+      return false;
+    }
+    return true;
+  }
+
+  function getActiveGpScope() {
+    if ($("gamepadHelpModal") && $("gamepadHelpModal").style.display === "flex") return $("gamepadHelpModal");
+    if ($("imageModal") && $("imageModal").style.display === "flex") return $("imageModal");
+    if ($("finishModal") && $("finishModal").style.display === "flex") return $("finishModal");
+    if ($("fcResumeModal") && $("fcResumeModal").style.display === "flex") return $("fcResumeModal");
+    if ($("cmdPaletteModal") && $("cmdPaletteModal").style.display === "flex") return $("cmdPaletteModal");
+    if (mobileDrawerOpen) return $("mobileDrawer");
+    const v = activeViewName();
+    if (v === "home" && examFolio && examFolio.isFocus()) return $("examFolioRoom");
+    return views[v] || document.body;
+  }
+
+  function getFocusableInScope(scope) {
+    if (!scope) return [];
+    const selector = [
+      "button:not([disabled])",
+      "select:not([disabled])",
+      "input[type='checkbox']:not([disabled])",
+      "input[type='text']:not([disabled])",
+      "input[type='search']:not([disabled])",
+      "a[href]",
+      ".eos-chk-item:not(.disabled)",
+      ".fr-book:not(.is-inactive)",
+    ].join(",");
+
+    const raw = Array.from(scope.querySelectorAll(selector));
+    return raw.filter(el => {
+      // Skip checkbox inside .eos-chk-item (the label itself is the clickable target)
+      if (el.tagName === "INPUT" && el.closest(".eos-chk-item")) return false;
+      // In Flashcard, skip buttons on the back face when not flipped (and front face when flipped)
+      if (activeViewName() === "flashcard" && scope === views.flashcard && fc) {
+        if (fc.flipped && el.closest(".fc-front")) return false;
+        if (!fc.flipped && el.closest(".fc-back")) return false;
+      }
+      // In 3D Folio Focus mode, skip the other non-focused 3D books
+      if (scope === $("examFolioRoom") && examFolio && examFolio.isFocus() && el.classList.contains("fr-book")) {
+        return false;
+      }
+      return isElementVisibleForGp(el);
+    });
+  }
+
+  function moveSpatialFocus(dir) {
+    const scope = getActiveGpScope();
+    const list = getFocusableInScope(scope);
+    if (!list.length) return false;
+
+    if (!gpFocusEl || !gpFocusEl.isConnected || !list.includes(gpFocusEl)) {
+      // Smart default first target per view
+      let first = list[0];
+      const v = activeViewName();
+      if (scope === views.quiz) {
+        first = scope.querySelector("#optionsList .option-btn:not([disabled])") || list[0];
+      } else if (scope === views.learn) {
+        first = (learn && learn.checked ? $("btnLearnContinue") : scope.querySelector("#learnOptions .option-btn:not([disabled])")) || list[0];
+      } else if (scope === views.flashcard) {
+        first = dir === "up" ? (scope.querySelector(".fc-head-tools .btn-tool") || list[0]) : ($("btnFcFlip") || list[0]);
+      } else if (scope === $("fcResumeModal")) {
+        first = $("btnFcResumeContinue") || list[0];
+      } else if (scope === $("finishModal")) {
+        first = $("chkConfirmFinish") || list[0];
+      }
+      setGpFocus(first);
+      gpRumble("tick");
+      return true;
+    }
+
+    const curRect = gpFocusEl.getBoundingClientRect();
+    const cx = curRect.left + curRect.width / 2;
+    const cy = curRect.top + curRect.height / 2;
+
+    let best = null;
+    let bestScore = Infinity;
+
+    for (const el of list) {
+      if (el === gpFocusEl) continue;
+      const r = el.getBoundingClientRect();
+      const ex = r.left + r.width / 2;
+      const ey = r.top + r.height / 2;
+      const dx = ex - cx;
+      const dy = ey - cy;
+
+      let primary = 0;
+      let ortho = 0;
+      if (dir === "up") {
+        if (dy >= -4) continue;
+        primary = -dy;
+        ortho = Math.abs(dx);
+      } else if (dir === "down") {
+        if (dy <= 4) continue;
+        primary = dy;
+        ortho = Math.abs(dx);
+      } else if (dir === "left") {
+        if (dx >= -4) continue;
+        primary = -dx;
+        ortho = Math.abs(dy);
+      } else if (dir === "right") {
+        if (dx <= 4) continue;
+        primary = dx;
+        ortho = Math.abs(dy);
+      }
+
+      // Strongly prefer aligned elements in the chosen direction cone
+      const score = primary + ortho * 2.2;
+      if (score < bestScore) {
+        bestScore = score;
+        best = el;
+      }
+    }
+
+    // Wrap cleanly inside option lists (Learn/Quiz) or fallback linear step
+    if (!best) {
+      const idx = list.indexOf(gpFocusEl);
+      if (dir === "down" || dir === "right") best = list[(idx + 1) % list.length];
+      else best = list[(idx - 1 + list.length) % list.length];
+    }
+
+    if (best) {
+      setGpFocus(best);
+      gpRumble("tick");
+      return true;
+    }
+    return false;
+  }
+
+  function activateGpFocusEl() {
+    if (!gpFocusEl || !gpFocusEl.isConnected || !isElementVisibleForGp(gpFocusEl)) return false;
+    const el = gpFocusEl;
+    if (el.tagName === "SELECT") {
+      if (el.options.length > 0) {
+        el.selectedIndex = (el.selectedIndex + 1) % el.options.length;
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        const txt = el.options[el.selectedIndex]?.text || "";
+        if (txt) showToast(`Đã chọn: ${txt}`);
+        gpRumble("tick");
+      }
+      return true;
+    }
+    if (el.tagName === "INPUT" && (el.type === "text" || el.type === "search")) {
+      el.focus();
+      return true;
+    }
+    el.click();
+    gpRumble("tick");
+    return true;
+  }
+
+  function openGamepadHelpModal() {
+    const modal = $("gamepadHelpModal");
+    if (!modal) return;
+    $("gpModalDeviceName").textContent = gpConnectedName || "Chưa kết nối tay cầm";
+    $("btnGpToggleHud").textContent = gpHudHiddenByUser ? "Hiện thanh gợi ý" : "Ẩn thanh gợi ý";
+    modal.style.display = "flex";
+    clearGpFocus();
+    updateGpHud(true);
+  }
+
+  function closeGamepadHelpModal() {
+    const modal = $("gamepadHelpModal");
+    if (!modal) return;
+    modal.style.display = "none";
+    clearGpFocus();
+    updateGpHud(true);
+  }
+
+  function flashGpLiveReadout(label, pinId = null) {
+    const modal = $("gamepadHelpModal");
+    if (!modal || modal.style.display !== "flex") return;
+    const pill = $("gpLiveButtonPill");
+    if (pill) {
+      pill.textContent = label;
+      pill.classList.add("pulse");
+      clearTimeout(gpLiveTimer);
+      gpLiveTimer = setTimeout(() => pill.classList.remove("pulse"), 240);
+    }
+    if (pinId !== null) {
+      modal.querySelectorAll(".gp-pin.is-pressed").forEach(el => el.classList.remove("is-pressed"));
+      const targetPin = modal.querySelector(`.gp-pin[data-gp-pin="${pinId}"]`);
+      if (targetPin) {
+        targetPin.classList.add("is-pressed");
+        clearTimeout(gpPinTimer);
+        gpPinTimer = setTimeout(() => targetPin.classList.remove("is-pressed"), 450);
+      }
+    }
+  }
+
+  function updateGpHud(force = false) {
+    const hud = $("gamepadHud");
+    if (!hud) return;
+    const connected = gpConnectedIndex !== null;
+    if (!connected || gpHudHiddenByUser) {
+      hud.style.display = "none";
+      gpLastHudKey = "";
+      return;
+    }
+    hud.style.display = "inline-flex";
+
+    const v = activeViewName();
+    let modeKey = v;
+    if ($("gamepadHelpModal").style.display === "flex") modeKey = "gphelp";
+    else if ($("imageModal").style.display === "flex") modeKey = "img";
+    else if ($("finishModal").style.display === "flex") modeKey = "finish";
+    else if ($("fcResumeModal").style.display === "flex") modeKey = "fcresume";
+    else if (cmdState.open) modeKey = "cmd";
+    else if (v === "home" && examFolio && examFolio.isFocus()) modeKey = "bookfocus";
+    else if (v === "learn" && learn && learn.checked) modeKey = "learn_checked";
+    else if (v === "flashcard" && fcFocusMode) modeKey = "fc_focus";
+
+    if (!force && modeKey === gpLastHudKey) return;
+    gpLastHudKey = modeKey;
+
+    const hint = (iconsHtml, txt) => `<span class="gp-hint-item">${iconsHtml}<span>${txt}</span></span>`;
+    let html = "";
+    if (modeKey === "gphelp") {
+      html = hint(xbIcon("a") + xbIcon("b"), "Đóng") + hint(xbIcon("dpad"), "Chọn nút");
+    } else if (modeKey === "img") {
+      html = hint(xbIcon("b"), "Đóng ảnh") + hint(xbIcon("rs"), "Cuộn");
+    } else if (modeKey === "finish" || modeKey === "fcresume") {
+      html = hint(xbIcon("dpad"), "Chọn") + hint(xbIcon("a"), "Xác nhận") + hint(xbIcon("b"), "Hủy");
+    } else if (modeKey === "cmd") {
+      html = hint(xbIcon("dpad-ud"), "Chọn câu") + hint(xbIcon("y"), "Dịch VI") + hint(xbIcon("x"), "Ảnh") + hint(xbIcon("b"), "Đóng");
+    } else if (modeKey === "bookfocus") {
+      html = hint(xbIcon("lb", "xb-w") + xbIcon("rb", "xb-w"), "Đổi đề") + hint(xbIcon("x"), "Mở bìa") + hint(xbIcon("a"), "Chọn") + hint(xbIcon("b"), "Đóng");
+    } else if (modeKey === "flashcard" || modeKey === "fc_focus") {
+      html =
+        hint(xbIcon("a"), "Lật") +
+        hint(xbIcon("b"), "Lưu") +
+        hint(xbIcon("dpad-lr"), "Chưa/Đã nhớ") +
+        hint(xbIcon("lb", "xb-w") + xbIcon("rb", "xb-w"), "Thẻ") +
+        hint(xbIcon("y"), "Dịch VI") +
+        hint(xbIcon("x"), "Ảnh/Chữ") +
+        hint(xbIcon("r3"), fcFocusMode ? "Thu gọn" : "Mở rộng") +
+        hint(xbIcon("menu"), "Phím");
+    } else if (modeKey === "learn" || modeKey === "learn_checked") {
+      html =
+        hint(xbIcon("dpad-ud"), "Đáp án") +
+        hint(xbIcon("a"), modeKey === "learn_checked" ? "Tiếp tục" : "Chọn") +
+        hint(xbIcon("b"), "Lưu") +
+        hint(xbIcon("y"), "Dịch VI") +
+        hint(xbIcon("x"), "Ảnh") +
+        hint(xbIcon("lt", "xb-t") + xbIcon("rt", "xb-t"), "Tab") +
+        hint(xbIcon("menu"), "Phím");
+    } else if (modeKey === "quiz") {
+      html =
+        hint(xbIcon("dpad-ud"), "Đáp án") +
+        hint(xbIcon("a"), "Chọn") +
+        hint(xbIcon("b"), "Lưu") +
+        hint(xbIcon("lb", "xb-w") + xbIcon("rb", "xb-w"), "Câu") +
+        hint(xbIcon("y"), "Dịch VI") +
+        hint(xbIcon("x"), "Ảnh") +
+        hint(xbIcon("r3"), "Kiểm tra/Nộp") +
+        hint(xbIcon("menu"), "Phím");
+    } else if (modeKey === "bank" || modeKey === "result") {
+      html =
+        hint(xbIcon("dpad"), "Chọn") +
+        hint(xbIcon("a"), "Mở") +
+        hint(xbIcon("b"), modeKey === "bank" ? "Lưu" : "Trang chủ") +
+        hint(xbIcon("y"), "Dịch VI") +
+        hint(xbIcon("lb", "xb-w") + xbIcon("rb", "xb-w"), modeKey === "bank" ? "Trang" : "Bộ lọc") +
+        hint(xbIcon("lt", "xb-t") + xbIcon("rt", "xb-t"), "Tab") +
+        hint(xbIcon("menu"), "Phím");
+    } else {
+      html =
+        hint(xbIcon("dpad"), "Chọn") +
+        hint(xbIcon("a"), "Mở") +
+        hint(xbIcon("lt", "xb-t") + xbIcon("rt", "xb-t"), "Chuyển tab") +
+        hint(xbIcon("y"), "Tìm nhanh") +
+        hint(xbIcon("rs"), "Cuộn") +
+        hint(xbIcon("menu"), "Phím");
+    }
+    $("gpHudHints").innerHTML = html;
+  }
+
+  function switchMainTabByDelta(delta) {
+    const cur = activeViewName();
+    let idx = GP_TAB_ORDER.indexOf(cur);
+    if (idx < 0) idx = 0;
+    const next = GP_TAB_ORDER[(idx + delta + GP_TAB_ORDER.length) % GP_TAB_ORDER.length];
+    clearGpFocus();
+    showView(next);
+    gpRumble("tick");
+    updateGpHud(true);
+  }
+
+  function handleGamepadDirection(dir, source = "dpad") {
+    setGpActive(true);
+    const prefix = source === "stick" ? "L-Stick" : "D-Pad";
+    flashGpLiveReadout(
+      `${prefix} ${dir === "up" ? "▲ Lên" : dir === "down" ? "▼ Xuống" : dir === "left" ? "◀ Trái" : "▶ Phải"}`,
+      source === "stick" ? 10 : 12
+    );
+
+    // Command Palette rapid list navigation
+    if (cmdState.open && $("cmdSplitPane").style.display !== "none") {
+      if (dir === "down" && cmdState.results.length) {
+        cmdState.selectedIdx = (cmdState.selectedIdx + 1) % cmdState.results.length;
+        renderCmdResults();
+        gpRumble("tick");
+        return;
+      }
+      if (dir === "up" && cmdState.results.length) {
+        cmdState.selectedIdx = (cmdState.selectedIdx - 1 + cmdState.results.length) % cmdState.results.length;
+        renderCmdResults();
+        gpRumble("tick");
+        return;
+      }
+    }
+
+    // Check if any blocking modal is open -> always spatial nav inside modal
+    const modalOpen =
+      $("gamepadHelpModal").style.display === "flex" ||
+      $("imageModal").style.display === "flex" ||
+      $("finishModal").style.display === "flex" ||
+      $("fcResumeModal").style.display === "flex" ||
+      cmdState.open ||
+      mobileDrawerOpen;
+
+    if (modalOpen) {
+      moveSpatialFocus(dir);
+      return;
+    }
+
+    const v = activeViewName();
+
+    // Flashcard fast D-Pad left/right = Chưa nhớ / Đã nhớ (Left Stick stays strictly for menu/button focus!)
+    if (source === "dpad" && v === "flashcard" && fc && fc.queue.length) {
+      const inTopControls = gpFocusEl && gpFocusEl.isConnected && !!gpFocusEl.closest("#fcToolbar, .fc-head-tools, #fcMobileBar");
+      if (!inTopControls && (dir === "left" || dir === "right")) {
+        clearGpFocus();
+        if (dir === "left") {
+          fcMarkDontKnow();
+          gpRumble("err");
+          showToast("Chưa nhớ — sẽ ôn lại sau");
+        } else {
+          fcMarkKnow();
+          gpRumble("ok");
+          showToast("Đã nhớ ✓");
+        }
+        return;
+      }
+    }
+
+    moveSpatialFocus(dir);
+  }
+
+  function handleGamepadButton(btnIdx) {
+    setGpActive(true);
+    flashGpLiveReadout(`Đã bấm: ${GP_BTN_NAMES[btnIdx] || `Nút ${btnIdx}`}`, btnIdx);
+
+    // Menu (9): always toggles the Xbox Controls Help modal
+    if (btnIdx === 9) {
+      if ($("gamepadHelpModal").style.display === "flex") {
+        if (performance.now() >= gpHelpIgnoreCloseUntil) closeGamepadHelpModal();
+      } else {
+        openGamepadHelpModal();
+      }
+      gpRumble("tick");
+      return;
+    }
+
+    // 1. Gamepad Help Modal open (highlight pressed buttons live; A/B/L3 closes after brief guard)
+    if ($("gamepadHelpModal").style.display === "flex") {
+      if (performance.now() < gpHelpIgnoreCloseUntil) return;
+      if (btnIdx === 1 || btnIdx === 10) { closeGamepadHelpModal(); gpRumble("tick"); }
+      else if (btnIdx === 0) { if (!activateGpFocusEl()) closeGamepadHelpModal(); }
+      return;
+    }
+
+    // 2. Image Lightbox Modal open
+    if ($("imageModal").style.display === "flex") {
+      if (btnIdx === 1 || btnIdx === 2 || btnIdx === 0 || btnIdx === 8 || btnIdx === 10) {
+        closeImageModal();
+        gpRumble("tick");
+        updateGpHud(true);
+      }
+      return;
+    }
+
+    // 3. Finish Exam Confirm Modal open
+    if ($("finishModal").style.display === "flex") {
+      if (btnIdx === 1 || btnIdx === 10) { closeFinishModal(); gpRumble("tick"); updateGpHud(true); }
+      else if (btnIdx === 0) {
+        if (!activateGpFocusEl()) {
+          const chk = $("chkConfirmFinish");
+          if (!chk.checked) { chk.checked = true; chk.dispatchEvent(new Event("change")); setGpFocus($("btnConfirmFinish")); }
+          else $("btnConfirmFinish").click();
+        }
+      }
+      return;
+    }
+
+    // 4. Flashcard Resume Prompt Modal open
+    if ($("fcResumeModal").style.display === "flex") {
+      if (btnIdx === 1 || btnIdx === 10) { closeFcResumeModal({ cancelled: true }); gpRumble("tick"); updateGpHud(true); }
+      else if (btnIdx === 0) {
+        if (!activateGpFocusEl()) $("btnFcResumeContinue").click();
+      }
+      return;
+    }
+
+    // 5. Command Palette (Ctrl+K) open
+    if (cmdState.open) {
+      if (btnIdx === 1 || btnIdx === 10) { closeCmdPalette(); gpRumble("tick"); updateGpHud(true); return; }
+      if ($("cmdSplitPane").style.display === "none") {
+        if (btnIdx === 0) { if (!activateGpFocusEl()) $("btnCmdGuardUnlock").click(); }
+        return;
+      }
+      // LB (4) / RB (5): step results up / down
+      if (btnIdx === 4 && cmdState.results.length) {
+        cmdState.selectedIdx = (cmdState.selectedIdx - 1 + cmdState.results.length) % cmdState.results.length;
+        renderCmdResults(); gpRumble("tick"); return;
+      }
+      if (btnIdx === 5 && cmdState.results.length) {
+        cmdState.selectedIdx = (cmdState.selectedIdx + 1) % cmdState.results.length;
+        renderCmdResults(); gpRumble("tick"); return;
+      }
+      if (btnIdx === 3 && $("btnCmdTranslate")) { $("btnCmdTranslate").click(); gpRumble("tick"); return; }
+      if (btnIdx === 2 && $("btnCmdImg")) { $("btnCmdImg").click(); gpRumble("tick"); return; }
+      if (btnIdx === 11 && $("btnCmdBm")) { $("btnCmdBm").click(); gpRumble("tick"); return; }
+      if (btnIdx === 0) {
+        if (!activateGpFocusEl() && $("btnCmdImg")) $("btnCmdImg").click();
+      }
+      return;
+    }
+
+    // 6. Mobile Drawer open
+    if (mobileDrawerOpen) {
+      if (btnIdx === 1 || btnIdx === 10) { closeMobileDrawer(); gpRumble("tick"); return; }
+      if (btnIdx === 0) activateGpFocusEl();
+      return;
+    }
+
+    const v = activeViewName();
+
+    // 7. Home 3D Book-Orbit Focus View
+    if (v === "home" && examFolio && examFolio.isFocus()) {
+      if (btnIdx === 1 || btnIdx === 10) { examFolio.closeFocus(); clearGpFocus(); gpRumble("tick"); updateGpHud(true); return; }
+      if (btnIdx === 4 || btnIdx === 6) { examFolio.stepFocus(-1); clearGpFocus(); gpRumble("tick"); return; }
+      if (btnIdx === 5 || btnIdx === 7) { examFolio.stepFocus(1); clearGpFocus(); gpRumble("tick"); return; }
+      if (btnIdx === 2) { examFolio.toggleBookOpen(); gpRumble("tick"); return; }
+      if (btnIdx === 0) { if (!activateGpFocusEl() && $("frBtnPractice")) $("frBtnPractice").click(); return; }
+      return;
+    }
+
+    // Global LT (6) / RT (7): Switch 5 Main Views (with Liquid Glass slide!)
+    if (btnIdx === 6) { switchMainTabByDelta(-1); return; }
+    if (btnIdx === 7) { switchMainTabByDelta(1); return; }
+
+    // 8. FLASHCARD 3D
+    if (v === "flashcard") {
+      if (btnIdx === 11) { setFcFocusMode(!fcFocusMode); gpRumble("tick"); updateGpHud(true); return; }
+      if (btnIdx === 10) {
+        if (fcFocusMode) { setFcFocusMode(false); gpRumble("tick"); updateGpHud(true); }
+        else if (gpFocusEl) { clearGpFocus(); gpRumble("tick"); }
+        else { showView("home"); gpRumble("tick"); }
+        return;
+      }
+      if (!fc || !fc.queue.length) {
+        if (btnIdx === 0) activateGpFocusEl();
+        return;
+      }
+      if (btnIdx === 1) {
+        $("btnFcBookmark").click();
+        const savedNow = !!progress.bookmarks[fc.queue[fc.idx]?.cid];
+        showToast(savedNow ? "Đã lưu thẻ ★" : "Đã bỏ lưu thẻ");
+        gpRumble("tick");
+        return;
+      }
+      if (btnIdx === 4) { $("btnFcPrev").click(); gpRumble("tick"); return; }
+      if (btnIdx === 5) { $("btnFcNext").click(); gpRumble("tick"); return; }
+      if (btnIdx === 3) { $("btnFcTranslateFront").click(); gpRumble("tick"); return; }
+      if (btnIdx === 2) { setFcFrontMode(fcFrontMode === "image" ? "text" : "image"); gpRumble("tick"); return; }
+      if (btnIdx === 8) { $("btnFcImageFront").click(); gpRumble("tick"); updateGpHud(true); return; }
+      if (btnIdx === 0) {
+        const onFocusedBtn = gpFocusEl && gpFocusEl.isConnected && !gpFocusEl.closest("#fcScene");
+        if (onFocusedBtn) activateGpFocusEl();
+        else { fcFlip(); gpRumble("tick"); }
+        return;
+      }
+      return;
+    }
+
+    // 9. SMART LEARN
+    if (v === "learn") {
+      if (btnIdx === 10) { showView("home"); clearGpFocus(); gpRumble("tick"); return; }
+      if (btnIdx === 8) { $("btnTheme").click(); gpRumble("tick"); return; }
+      if (!learn || !learn.queue.length) {
+        if (btnIdx === 0) activateGpFocusEl();
+        return;
+      }
+      if (btnIdx === 1) {
+        $("btnLearnBookmark").click();
+        const curQ = learn.roundItems[learn.queue[0]]?.q;
+        showToast(curQ && progress.bookmarks[curQ.cid] ? "Đã lưu câu hỏi ★" : "Đã bỏ lưu câu hỏi");
+        gpRumble("tick");
+        return;
+      }
+      if (btnIdx === 3) { $("btnLearnTranslate").click(); gpRumble("tick"); return; }
+      if (btnIdx === 2) { $("btnLearnImage").click(); gpRumble("tick"); updateGpHud(true); return; }
+      if (btnIdx === 5 || btnIdx === 11) {
+        if (learn.checked) {
+          advanceLearnQueue();
+          clearGpFocus();
+          gpRumble("tick");
+          updateGpHud(true);
+        } else if (learn.selected.size > 0) {
+          checkLearnAnswer();
+          updateGpHud(true);
+        }
+        return;
+      }
+      if (btnIdx === 0) {
+        if (learn.checked) {
+          const onTool = gpFocusEl && gpFocusEl.isConnected && !!gpFocusEl.closest("#learnToolbar, .q-top-row");
+          if (onTool) { activateGpFocusEl(); return; }
+          advanceLearnQueue();
+          clearGpFocus();
+          gpRumble("tick");
+          updateGpHud(true);
+          return;
+        }
+        if (!activateGpFocusEl()) {
+          const firstOpt = $("learnOptions")?.querySelector(".option-btn:not([disabled])");
+          if (firstOpt) setGpFocus(firstOpt);
+        }
+        updateGpHud(true);
+        return;
+      }
+      return;
+    }
+
+    // 10. QUIZ / EOS SIMULATOR
+    if (v === "quiz" && session) {
+      if (btnIdx === 10) { showView("home"); clearGpFocus(); gpRumble("tick"); return; }
+      if (btnIdx === 1) {
+        $("btnToggleBookmark").click();
+        const curQ = session.questions[session.index];
+        showToast(curQ && progress.bookmarks[curQ.cid] ? "Đã lưu câu hỏi ★" : "Đã bỏ lưu câu hỏi");
+        gpRumble("tick");
+        return;
+      }
+      if (btnIdx === 4) { $("btnPrevQ").click(); clearGpFocus(); gpRumble("tick"); return; }
+      if (btnIdx === 5) { $("btnNextQ").click(); clearGpFocus(); gpRumble("tick"); return; }
+      if (btnIdx === 3) { $("btnQuizTranslate").click(); gpRumble("tick"); return; }
+      if (btnIdx === 2) { $("btnViewImage").click(); gpRumble("tick"); updateGpHud(true); return; }
+      if (btnIdx === 8) { $("btnToggleFlag").click(); gpRumble("tick"); return; }
+      if (btnIdx === 11) {
+        const idx = session.index;
+        const q = session.questions[idx];
+        if (session.mode === "practice" && q.choose > 1 && !session.checked[idx] && getSelectedStr(idx).length > 0) {
+          checkCurrentPracticeQuestion();
+        } else {
+          openFinishModal();
+          updateGpHud(true);
+        }
+        gpRumble("tick");
+        return;
+      }
+      if (btnIdx === 0) {
+        if (!activateGpFocusEl()) {
+          const firstOpt = $("optionsList")?.querySelector(".option-btn:not([disabled])");
+          if (firstOpt) setGpFocus(firstOpt);
+        }
+        return;
+      }
+      return;
+    }
+
+    // 11. HOME / BANK / RESULT / HISTORY
+    if (btnIdx === 8) { $("btnTheme").click(); gpRumble("tick"); return; }
+    if (btnIdx === 11 && v === "home" && examFolio && isExamFolioVisibleOnScreen()) {
+      examFolio.setFullscreen(!examFolio.isFullscreen());
+      gpRumble("tick");
+      return;
+    }
+    if (btnIdx === 10) {
+      if (v === "home" && examFolio && examFolio.isFullscreen()) { examFolio.setFullscreen(false); gpRumble("tick"); return; }
+      if (v !== "home") { showView("home"); clearGpFocus(); gpRumble("tick"); }
+      return;
+    }
+    if (btnIdx === 1) {
+      // B: Bookmark focused card in Study Bank, else exit fullscreen / back to Home
+      const card = gpFocusEl && gpFocusEl.isConnected ? gpFocusEl.closest(".bank-card") : null;
+      const bmBtn = card ? card.querySelector("button[data-bm]") : null;
+      if (bmBtn) { bmBtn.click(); gpRumble("tick"); showToast("Đã cập nhật lưu câu hỏi"); return; }
+      if (v === "home" && examFolio && examFolio.isFullscreen()) { examFolio.setFullscreen(false); gpRumble("tick"); return; }
+      if (v !== "home") { showView("home"); clearGpFocus(); gpRumble("tick"); }
+      return;
+    }
+    if (btnIdx === 3) {
+      // Y: Translate focused card in Bank/Result, or open Quick Search (Ctrl+K)
+      const card = gpFocusEl && gpFocusEl.isConnected ? gpFocusEl.closest(".bank-card, .review-item") : null;
+      const trBtn = card ? card.querySelector("button[data-tr-bank], button[data-tr-rev]") : null;
+      if (trBtn) { trBtn.click(); gpRumble("tick"); return; }
+      openCmdPalette();
+      gpRumble("tick");
+      updateGpHud(true);
+      return;
+    }
+    if (btnIdx === 2) {
+      // X: Open image of focused card in Bank/Result, or open first 3D exam book on Home
+      const card = gpFocusEl && gpFocusEl.isConnected ? gpFocusEl.closest(".bank-card, .review-item") : null;
+      const imgBtn = card ? card.querySelector("button[data-img]") : null;
+      if (imgBtn) { imgBtn.click(); gpRumble("tick"); updateGpHud(true); return; }
+      if (v === "home" && examFolio) { examFolio.openFirstBook(); gpRumble("tick"); updateGpHud(true); return; }
+      return;
+    }
+    if (btnIdx === 4 || btnIdx === 5) {
+      if (v === "bank") {
+        const navBtn = $("bankPaginationTop")?.querySelector(btnIdx === 4 ? ".page-btn:first-child" : ".page-btn:last-child");
+        if (navBtn) { navBtn.click(); gpRumble("tick"); }
+        return;
+      }
+      if (v === "result") {
+        const pills = Array.from(document.querySelectorAll("#reviewFilterPills .pill"));
+        const ai = pills.findIndex(p => p.classList.contains("active"));
+        if (pills.length) {
+          const nextIdx = (ai + (btnIdx === 5 ? 1 : -1) + pills.length) % pills.length;
+          pills[nextIdx].click();
+          gpRumble("tick");
+        }
+        return;
+      }
+      if (v === "home" && examFolio) {
+        examFolio.spinOrbit(btnIdx === 5 ? -0.022 : 0.022);
+        gpRumble("tick");
+        return;
+      }
+    }
+    if (btnIdx === 0) {
+      if (!activateGpFocusEl()) moveSpatialFocus("down");
+    }
+  }
+
+  function isExamFolioVisibleOnScreen() {
+    if (activeViewName() !== "home" || !examFolio || examFolio.isFocus() || !examFolio.isOrbitLayout()) return false;
+    if (
+      $("gamepadHelpModal").style.display === "flex" ||
+      $("imageModal").style.display === "flex" ||
+      $("finishModal").style.display === "flex" ||
+      $("fcResumeModal").style.display === "flex" ||
+      cmdState.open ||
+      mobileDrawerOpen
+    ) return false;
+    if (examFolio.isFullscreen()) return true;
+    const room = $("examFolioRoom");
+    if (!room) return false;
+    const r = room.getBoundingClientRect();
+    if (r.height <= 0) return false;
+    const visH = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
+    return visH >= Math.min(280, r.height * 0.45);
+  }
+
+  function handleGamepadRightStick(rx, ry) {
+    const absY = Math.abs(ry);
+    const absX = Math.abs(rx);
+    const mag = Math.hypot(rx, ry);
+
+    if (mag < 0.24) {
+      gpRightStickState.prevAngle = null;
+      gpRightStickState.mode = null;
+      return;
+    }
+
+    setGpActive(true);
+
+    // Live readout when Help Modal is open
+    if ($("gamepadHelpModal").style.display === "flex") {
+      flashGpLiveReadout(
+        absY >= absX ? (ry < 0 ? "R-Stick ▲ Cuộn lên" : "R-Stick ▼ Cuộn xuống") : (rx < 0 ? "R-Stick ◀ Xoay trái" : "R-Stick ▶ Xoay phải"),
+        11
+      );
+      if (absY > 0.22) {
+        const scroller = $("gamepadHelpModal").querySelector(".modal-body");
+        if (scroller) scroller.scrollTop += (ry - Math.sign(ry) * 0.22) * 20;
+      }
+      return;
+    }
+
+    // 3D Book-Orbit Circular Rotation when #examFolioRoom is visible on screen
+    if (isExamFolioVisibleOnScreen()) {
+      const angle = Math.atan2(ry, rx);
+      let dAngle = 0;
+      if (gpRightStickState.prevAngle !== null) {
+        dAngle = angle - gpRightStickState.prevAngle;
+        if (dAngle > Math.PI) dAngle -= Math.PI * 2;
+        if (dAngle < -Math.PI) dAngle += Math.PI * 2;
+      }
+      gpRightStickState.prevAngle = angle;
+
+      if (examFolio.isFullscreen()) {
+        gpRightStickState.mode = "orbit";
+      } else if (gpRightStickState.mode === null) {
+        if ((Math.abs(dAngle) > 0.03 && mag > 0.38) || (absX > absY * 1.1 && absX > 0.28)) {
+          gpRightStickState.mode = "orbit";
+        } else if (absY > 0.58 && absX < 0.24) {
+          gpRightStickState.mode = "scroll";
+        } else {
+          // Wait 1-2 frames as user initiates stick movement so rotating through top/bottom doesn't jerk the page
+          return;
+        }
+      }
+
+      if (gpRightStickState.mode === "orbit") {
+        if (Math.abs(dAngle) > 0.006 && mag > 0.34) {
+          // True 360° circular crank rotation — matches exact clockwise / counter-clockwise twist of Right Stick!
+          examFolio.rotateOrbit(dAngle * 0.85);
+        } else if (absX > 0.32) {
+          // Continuous spin when holding Right Stick left or right
+          examFolio.spinOrbit(rx * 0.0042);
+        }
+        return;
+      }
+    } else {
+      gpRightStickState.prevAngle = null;
+      gpRightStickState.mode = "scroll";
+    }
+
+    // Standard smooth 60fps vertical scrolling
+    if (absY > 0.22) {
+      const dy = (ry - Math.sign(ry) * 0.22) * 22;
+      let scroller = null;
+      if (cmdState.open) scroller = $("cmdPreviewPane");
+      else if (mobileDrawerOpen) scroller = $("mobileDrawerBody");
+      else if (activeViewName() === "flashcard" && fcFocusMode) scroller = document.querySelector("#fcCard .fc-face-body");
+      if (scroller && scroller.scrollHeight > scroller.clientHeight + 2) {
+        scroller.scrollTop += dy;
+      } else {
+        window.scrollBy(0, dy);
+      }
+    }
+  }
+
+  function pollGamepadLoop(now) {
+    const gp = getActiveGamepad();
+    if (!gp) {
+      gpRafId = 0;
+      if (gpConnectedIndex !== null) onGamepadDisconnected();
+      return;
+    }
+
+    // 1. Edge-detected buttons (including analog LT=6 / RT=7)
+    const btns = gp.buttons || [];
+    for (let i = 0; i < Math.min(btns.length, 16); i++) {
+      const b = btns[i];
+      const isDown = !!(b && (b.pressed || ((i === 6 || i === 7) && b.value > 0.45)));
+      const wasDown = gpPrevBtns[i];
+      gpPrevBtns[i] = isDown;
+      if (isDown && !wasDown) {
+        if (i === 10 || i === 11) gpStickLockUntil = now + 240;
+        if (i >= 12 && i <= 15) {
+          const dMap = { 12: "up", 13: "down", 14: "left", 15: "right" };
+          gpRepeatState.dir = dMap[i];
+          gpRepeatState.source = "dpad";
+          gpRepeatState.nextAt = now + 360;
+          handleGamepadDirection(dMap[i], "dpad");
+        } else {
+          handleGamepadButton(i);
+        }
+      }
+    }
+
+    // 2. D-Pad hold repeat + Left Stick navigation (separated so L-Stick never triggers D-Pad shortcuts)
+    const ax = gp.axes || [];
+    const lx = ax[0] || 0;
+    const ly = ax[1] || 0;
+    let dpadDir = null;
+    if (gpPrevBtns[12]) dpadDir = "up";
+    else if (gpPrevBtns[13]) dpadDir = "down";
+    else if (gpPrevBtns[14]) dpadDir = "left";
+    else if (gpPrevBtns[15]) dpadDir = "right";
+
+    let stickDir = null;
+    if (now >= gpStickLockUntil) {
+      if (Math.abs(ly) >= Math.abs(lx)) {
+        if (ly < -0.45) stickDir = "up";
+        else if (ly > 0.45) stickDir = "down";
+      } else {
+        if (lx < -0.45) stickDir = "left";
+        else if (lx > 0.45) stickDir = "right";
+      }
+    }
+
+    const heldDir = dpadDir || stickDir;
+    const heldSource = dpadDir ? "dpad" : stickDir ? "stick" : null;
+
+    if (heldDir) {
+      if (gpRepeatState.dir !== heldDir || gpRepeatState.source !== heldSource) {
+        gpRepeatState.dir = heldDir;
+        gpRepeatState.source = heldSource;
+        gpRepeatState.nextAt = now + 360;
+        if (heldSource === "stick") handleGamepadDirection(heldDir, "stick");
+      } else if (now >= gpRepeatState.nextAt) {
+        gpRepeatState.nextAt = now + 135;
+        handleGamepadDirection(heldDir, heldSource);
+      }
+    } else {
+      gpRepeatState.dir = null;
+      gpRepeatState.source = null;
+    }
+
+    // 3. Analog Right Stick smooth scroll / 360° 3D book-orbit rotation
+    const rx = ax[2] || 0;
+    const ry = ax[3] || 0;
+    if (now >= gpStickLockUntil) {
+      handleGamepadRightStick(rx, ry);
+    } else {
+      gpRightStickState.prevAngle = null;
+      gpRightStickState.mode = null;
+    }
+
+    updateGpHud(false);
+    gpRafId = requestAnimationFrame(pollGamepadLoop);
+  }
+
+  function onGamepadConnected(gp) {
+    if (!gp) return;
+    const alreadyConnected = gpConnectedIndex === gp.index;
+    gpConnectedIndex = gp.index;
+    gpConnectedName = formatGamepadName(gp.id);
+    // Snapshot currently held buttons so the wake-up press doesn't accidentally fire/close the intro guide
+    const btns = gp.buttons || [];
+    for (let i = 0; i < Math.min(btns.length, 16); i++) {
+      const b = btns[i];
+      gpPrevBtns[i] = !!(b && (b.pressed || ((i === 6 || i === 7) && b.value > 0.45)));
+    }
+    document.body.classList.add("gamepad-connected");
+    if ($("gpModalDeviceName")) $("gpModalDeviceName").textContent = gpConnectedName;
+    updateGpHud(true);
+    if (!alreadyConnected) {
+      showToast(`Đã nhận tay cầm: ${gpConnectedName}`);
+      if (!gpIntroShown && !isTimedExamActive()) {
+        gpIntroShown = true;
+        gpHelpIgnoreCloseUntil = performance.now() + 450;
+        openGamepadHelpModal();
+      }
+    }
+    if (!gpRafId) gpRafId = requestAnimationFrame(pollGamepadLoop);
+  }
+
+  function onGamepadDisconnected() {
+    gpConnectedIndex = null;
+    gpConnectedName = "";
+    gpPrevBtns.fill(false);
+    gpRepeatState.dir = null;
+    setGpActive(false);
+    document.body.classList.remove("gamepad-connected");
+    updateGpHud(true);
+    showToast("Đã ngắt kết nối tay cầm");
+  }
+
+  function initGamepadController() {
+    if (!("getGamepads" in navigator)) return;
+
+    window.addEventListener("gamepadconnected", (e) => onGamepadConnected(e.gamepad));
+    window.addEventListener("gamepaddisconnected", (e) => {
+      if (e.gamepad && e.gamepad.index === gpConnectedIndex) {
+        const another = getActiveGamepad();
+        if (another && another.index !== e.gamepad.index) onGamepadConnected(another);
+        else onGamepadDisconnected();
+      }
+    });
+
+    // Silently hide focus ring when user returns to mouse or touch (keeps gamepad ready!)
+    window.addEventListener("pointerdown", () => {
+      if (gpActive) setGpActive(false);
+    }, { passive: true });
+
+    // Wire HUD & Help Modal UI buttons
+    if ($("btnGpHudOpen")) $("btnGpHudOpen").addEventListener("click", openGamepadHelpModal);
+    if ($("btnGpHudHide")) {
+      $("btnGpHudHide").addEventListener("click", () => {
+        gpHudHiddenByUser = true;
+        updateGpHud(true);
+        showToast("Đã ẩn thanh gợi ý · Bấm Menu (≡) trên tay cầm để mở bảng phím");
+      });
+    }
+    if ($("btnCloseGpHelp")) $("btnCloseGpHelp").addEventListener("click", closeGamepadHelpModal);
+    if ($("btnGpHelpOk")) $("btnGpHelpOk").addEventListener("click", closeGamepadHelpModal);
+    if ($("gamepadHelpModal")) {
+      $("gamepadHelpModal").addEventListener("click", (e) => {
+        if (e.target === $("gamepadHelpModal")) closeGamepadHelpModal();
+      });
+    }
+    if ($("btnGpQuickSearch")) {
+      $("btnGpQuickSearch").addEventListener("click", () => { closeGamepadHelpModal(); openCmdPalette(); });
+    }
+    if ($("btnGpQuickTheme")) {
+      $("btnGpQuickTheme").addEventListener("click", () => $("btnTheme").click());
+    }
+    if ($("btnGpToggleHud")) {
+      $("btnGpToggleHud").addEventListener("click", () => {
+        gpHudHiddenByUser = !gpHudHiddenByUser;
+        $("btnGpToggleHud").textContent = gpHudHiddenByUser ? "Hiện thanh gợi ý" : "Ẩn thanh gợi ý";
+        updateGpHud(true);
+      });
+    }
+
+    // Idle check for already-connected controllers (browsers populate getGamepads() on first button press)
+    const scanOnce = () => {
+      if (gpConnectedIndex !== null) return;
+      const gp = getActiveGamepad();
+      if (gp) onGamepadConnected(gp);
+    };
+    scanOnce();
+    gpIdleTimer = setInterval(scanOnce, 1000);
+  }
+
   // ==================== BOOT & RESTORE SAVED SESSIONS / ROUTE ====================
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   initTheme();
@@ -4911,6 +5976,7 @@
   applyRoute(initialRoute);
   syncResponsiveToolbars();
   syncAllGlassSliders({ instant: true });
+  initGamepadController();
   syncHash(false);
   window.scrollTo(0, 0);
 })();
