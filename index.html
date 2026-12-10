@@ -43,10 +43,7 @@
   <link rel="apple-touch-icon-precomposed" sizes="180x180" href="icons/apple-touch-icon.png?v=3" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=3" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=22" />
+  <link rel="stylesheet" href="styles.css?v=23" />
 </head>
 <body>
   <!-- ==================== GLOBAL LIQUID GLASS TOPBAR ==================== -->
@@ -222,80 +219,26 @@
         </div>
       </div>
 
-      <!-- 16 Real Exams — 3D Book-Orbit Showcase -->
-      <div class="section-header">
-        <h2><img class="ui-ic ui-ic-md" src="icons/ui/exam.png?v=2" alt="" /><span>Đề thi thật</span></h2>
-      </div>
-      <div class="folio-room" id="examFolioRoom" aria-label="16 Đề Thi Thật ITE302c">
-        <!-- Top Bar -->
-        <div class="fr-topbar">
-          <div class="fr-counter" id="frCounter">16 đề · 960 câu</div>
-
-          <div class="fr-top-center">
-            <div class="fr-search-wrap" id="frSearchWrap">
-              <svg class="fr-search-ic" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="7" />
-                <line x1="20" y1="20" x2="16.2" y2="16.2" />
-              </svg>
-              <input type="search" id="frSearchInput" class="fr-search-input" placeholder="Tìm đề (SU26, RE...)" autocomplete="off" />
-              <kbd class="fr-kbd">/</kbd>
-              <div class="fr-search-drop" id="frSearchDrop" role="listbox"></div>
-            </div>
+      <!-- 16 Real Exams — Clean Fast Grid -->
+      <div class="section-header exams-section-header">
+        <h2>
+          <img class="ui-ic ui-ic-md" src="icons/ui/exam.png?v=2" alt="" />
+          <span>16 Đề Thi Thật</span>
+          <span class="section-sub-badge" id="examsCountBadge">16 đề · 960 câu</span>
+        </h2>
+        <div class="exams-filter-bar" id="examsFilterBar">
+          <div class="exams-filter-pills" id="examsFilterPills" role="group" aria-label="Lọc đề thi">
+            <button type="button" class="pill active" data-efilter="all">Tất cả</button>
+            <button type="button" class="pill" data-efilter="2026">2026</button>
+            <button type="button" class="pill" data-efilter="2025">2025</button>
+            <button type="button" class="pill" data-efilter="2024">2024</button>
+            <button type="button" class="pill" data-efilter="FE">FE</button>
+            <button type="button" class="pill" data-efilter="RE">FE - RE</button>
           </div>
-
-          <div class="fr-top-right">
-            <div class="fr-shelf-wrap" id="frShelfWrap">
-              <button type="button" class="fr-shelf-btn" id="frShelfBtn" aria-expanded="false">
-                <span>Kệ ôn</span>
-                <span class="fr-shelf-cnt" id="frShelfCnt">0</span>
-              </button>
-              <div class="fr-shelf-drop" id="frShelfDrop"></div>
-            </div>
-            <button type="button" class="fr-fs-btn" id="frFullscreenBtn" title="Toàn màn hình" aria-label="Toàn màn hình">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-            </button>
-          </div>
+          <input type="search" id="examSearchInput" class="search-input exam-search-input" placeholder="Tìm đề (SU26, RE...)" autocomplete="off" />
         </div>
-
-        <!-- 3D Perspective Stage -->
-        <div class="fr-stage" id="frStage">
-          <div class="fr-shadows" id="frShadows"></div>
-          <div class="fr-books" id="frBooks"></div>
-        </div>
-
-        <!-- Center Editorial Hero -->
-        <div class="fr-hero" id="frHero">
-          <h3 class="fr-headline">
-            <span class="fr-hl-mask"><span class="fr-hl-line">16 Đề Thi Thật</span></span>
-            <span class="fr-hl-mask"><span class="fr-hl-line"><button type="button" class="fr-mini-book" id="frMiniBook" title="Xáo trộn" aria-label="Xáo trộn"></button> SU26 → SP24</span></span>
-          </h3>
-          <button type="button" class="fr-cta" id="frToggleLayout">
-            <span id="frCtaLabel">Dạng lưới</span>
-            <span class="fr-cta-arrow" aria-hidden="true">→</span>
-          </button>
-          <div class="fr-chips" id="frChips"></div>
-        </div>
-
-        <!-- Focus Mode Chrome -->
-        <button type="button" class="fr-close-btn" id="frFocusClose" aria-label="Đóng" title="Đóng (Esc)">✕</button>
-        <div class="fr-panel" id="frFocusPanel" aria-live="polite"></div>
-        <div class="fr-focus-nav" id="frFocusNav">
-          <button type="button" class="fr-nav-circle" id="frPrevBook" aria-label="Đề trước" title="Đề trước (←)">←</button>
-          <span class="fr-focus-pos" id="frFocusPos">1 / 16</span>
-          <button type="button" class="fr-nav-circle" id="frNextBook" aria-label="Đề tiếp" title="Đề tiếp (→)">→</button>
-        </div>
-
-        <!-- Bottom Corner Chrome -->
-        <div class="fr-hints">Kéo · Xoay · Bấm mở</div>
-        <div class="fr-mode-switch" id="frModeSwitch" role="group" aria-label="Chế độ xem">
-          <button type="button" class="fr-ms-btn active" data-frlayout="orbit">Vòng xoay</button>
-          <button type="button" class="fr-ms-btn" data-frlayout="grid">Lưới</button>
-        </div>
-
-        <!-- Floating Tooltip & Toast -->
-        <div class="fr-tooltip" id="frTooltip" aria-hidden="true"></div>
-        <div class="fr-toast" id="frToast" role="status" aria-live="polite"></div>
       </div>
+      <div class="exams-grid" id="examsGrid"></div>
 
       <!-- 7 Topics -->
       <div class="section-header" style="margin-top:1.7rem;">
@@ -917,7 +860,7 @@
               <circle class="gp-dot gp-dot-x" cx="569" cy="168" r="5" />
               <image href="icons/xbox/x.svg" x="392" y="394" width="24" height="24" />
               <text class="gp-lbl-t" x="422" y="405">Ảnh ↔ Chữ / Ảnh gốc</text>
-              <text class="gp-lbl-s" x="422" y="420">Mở bìa sách 3D (Trang chủ)</text>
+              <text class="gp-lbl-s" x="422" y="420">Mở ảnh gốc (Tra cứu / Kết quả)</text>
             </g>
           </svg>
         </div>
@@ -992,6 +935,6 @@
   <div class="copy-toast" id="copyToast" role="status" aria-live="polite"></div>
 
   <script src="quiz_data.js"></script>
-  <script src="app.js?v=16"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>

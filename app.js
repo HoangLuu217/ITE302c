@@ -13,7 +13,6 @@
   const THEME_KEY = "ite302c_eos_theme_v2";
   const VI_CACHE_KEY = "ite302c_vi_cache_v1";
   const VI_AUTO_KEY = "ite302c_vi_auto_v1";
-  const SHELF_KEY = "ite302c_exam_shelf_v1";
 
   const TRANSLATE_SVG = `<svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>`;
   const EXPAND_SVG = `<svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
@@ -447,13 +446,11 @@
 
     const applyFresh = () => {
       clearSavedFcDeck(key);
-      if (examFolio) examFolio.setFullscreen(false);
       initFlashcardDeck(key, null, { skipSync: switchView });
       if (switchView) showView("flashcard");
     };
 
     const applyContinue = (savedDeck) => {
-      if (examFolio) examFolio.setFullscreen(false);
       fc = {
         sourceKey: savedDeck.sourceKey || key,
         allCards: savedDeck.allCards.slice(),
@@ -950,7 +947,6 @@
   function showView(name, { pushHash = true } = {}) {
     if (name !== "flashcard" && fcFocusMode) setFcFocusMode(false);
     if (name !== "flashcard") syncCurrentFcToDeckSaves();
-    if (name !== "home" && examFolio) examFolio.onLeaveHome();
     if (name !== "quiz") pauseTimer();
     else if (session && session.mode === "exam" && !session.finished && session.timeLeftSec > 0) startExamTimer();
 
@@ -960,10 +956,7 @@
     });
     syncNavSliders({ instant: false });
 
-    if (name === "home") {
-      renderHome();
-      if (examFolio) examFolio.onEnterHome();
-    }
+    if (name === "home") renderHome();
     if (name === "bank") renderBank();
     if (name === "history") renderHistory();
     if (name === "flashcard") {
@@ -1254,30 +1247,11 @@
     });
   }
 
-  // ==================== FOLIO ROOM — 3D BOOK-ORBIT FOR 16 REAL EXAMS ====================
-  let examFolio = null;
-
-  const FOLIO_THEMES = [
-    { cover: "#ecebe6", spine: "#cfccc4", end: "#1a1a1a", ink: "#141414", accent: "#d62b20", art: "grid" },
-    { cover: "#f26b1d", spine: "#c9520f", end: "#141414", ink: "#141414", accent: "#fff8ee", art: "diagonals" },
-    { cover: "#efe6d4", spine: "#1f4fd6", end: "#f26b1d", ink: "#141414", accent: "#1f4fd6", art: "concentric" },
-    { cover: "#1f4a3a", spine: "#163629", end: "#efe6d4", ink: "#f4f1ea", accent: "#e9c46a", art: "arch" },
-    { cover: "#c9b8ee", spine: "#a995d8", end: "#f7d23e", ink: "#141414", accent: "#141414", art: "rings" },
-    { cover: "#1d4fd6", spine: "#153ba3", end: "#f4f1ea", ink: "#f4f1ea", accent: "#ffe066", art: "isobars" },
-    { cover: "#f0491f", spine: "#c23612", end: "#141414", ink: "#141414", accent: "#f4f1ea", art: "sphere" },
-    { cover: "#b9b7b2", spine: "#8f8d88", end: "#141414", ink: "#141414", accent: "#f4f1ea", art: "ortho" },
-    { cover: "#ec3d8c", spine: "#bf2a6c", end: "#ffe066", ink: "#141414", accent: "#ffe066", art: "swatches" },
-    { cover: "#121212", spine: "#000000", end: "#d7ff3a", ink: "#f4f1ea", accent: "#d7ff3a", art: "slashes" },
-    { cover: "#f4f0e6", spine: "#d8d2c3", end: "#d62b20", ink: "#141414", accent: "#d62b20", art: "columns" },
-    { cover: "#f5e72d", spine: "#d6c61b", end: "#141414", ink: "#141414", accent: "#141414", art: "waves" },
-    { cover: "#243b6b", spine: "#192a4e", end: "#f26b1d", ink: "#f4f1ea", accent: "#ff9f68", art: "bauhaus" },
-    { cover: "#d8e4d8", spine: "#b2c4b2", end: "#1f4a3a", ink: "#141414", accent: "#1f4a3a", art: "dots" },
-    { cover: "#8b2635", spine: "#681a26", end: "#efe6d4", ink: "#f4f1ea", accent: "#f5e72d", art: "frame" },
-    { cover: "#e2d5c3", spine: "#c2b19a", end: "#1d4fd6", ink: "#141414", accent: "#1d4fd6", art: "stripes" },
-  ];
-
-  const FOLIO_BASE_TILTS = [-16, 12, -8, 15, -13, 9, -18, 11, -6, 17, -12, 7, -15, 10, -9, 14];
-  const FOLIO_THROW_TOASTS = ["Ném đẹp đấy.", "Đề nào rồi cũng quay lại.", "Trọng lực: tùy chọn."];
+  // ==================== 16 REAL EXAMS — CLEAN FAST GRID ====================
+  let examFilterMode = "all"; // "all" | "2026" | "2025" | "2024" | "FE" | "RE"
+  let examSearchText = "";
+  let examGridReady = false;
+  let examItemsCache = null;
 
   function stripAccents(str) {
     return String(str || "")
@@ -1288,1633 +1262,148 @@
       .toLowerCase();
   }
 
-  function buildCoverArtSvg(theme) {
-    const a = theme.accent;
-    const k = theme.ink;
-    let body = "";
-    switch (theme.art) {
-      case "grid":
-        body = `<g stroke="${k}" stroke-opacity="0.14" stroke-width="1"><line x1="40" y1="0" x2="40" y2="265"/><line x1="80" y1="0" x2="80" y2="265"/><line x1="120" y1="0" x2="120" y2="265"/><line x1="160" y1="0" x2="160" y2="265"/><line x1="0" y1="53" x2="200" y2="53"/><line x1="0" y1="106" x2="200" y2="106"/><line x1="0" y1="159" x2="200" y2="159"/><line x1="0" y1="212" x2="200" y2="212"/></g><rect x="120" y="53" width="40" height="53" fill="${a}" fill-opacity="0.88"/><rect x="160" y="106" width="40" height="53" fill="${k}" fill-opacity="0.12"/>`;
-        break;
-      case "diagonals":
-        body = `<g fill="${a}" fill-opacity="0.24"><polygon points="110,0 200,0 90,265 0,265"/><polygon points="165,0 200,0 200,90 130,265 110,265"/></g><circle cx="156" cy="64" r="24" fill="${k}" fill-opacity="0.16"/>`;
-        break;
-      case "concentric":
-        body = `<g fill="none" stroke="${a}" stroke-opacity="0.34" stroke-width="2"><circle cx="150" cy="76" r="22"/><circle cx="150" cy="76" r="42"/><circle cx="150" cy="76" r="64"/><circle cx="150" cy="76" r="86"/></g><circle cx="150" cy="76" r="10" fill="${a}"/>`;
-        break;
-      case "arch":
-        body = `<path d="M 102 265 L 102 108 A 52 52 0 0 1 206 108 L 206 265 Z" fill="${a}" fill-opacity="0.22"/><path d="M 124 265 L 124 126 A 32 32 0 0 1 188 126 L 188 265 Z" fill="none" stroke="${a}" stroke-opacity="0.65" stroke-width="2"/>`;
-        break;
-      case "rings":
-        body = `<circle cx="155" cy="72" r="54" fill="${a}" fill-opacity="0.10"/><circle cx="122" cy="184" r="68" fill="none" stroke="${a}" stroke-opacity="0.25" stroke-width="10"/><circle cx="164" cy="66" r="14" fill="${theme.end}"/>`;
-        break;
-      case "isobars":
-        body = `<g fill="none" stroke="${a}" stroke-opacity="0.42" stroke-width="1.8"><path d="M -10 190 Q 65 140 120 175 T 215 155"/><path d="M -10 212 Q 70 164 125 198 T 215 178"/><path d="M -10 234 Q 75 188 130 220 T 215 200"/><path d="M -10 80 Q 65 40 130 78 T 215 52"/></g>`;
-        break;
-      case "sphere":
-        body = `<circle cx="145" cy="82" r="56" fill="${a}" fill-opacity="0.9"/><path d="M 145 26 A 56 56 0 0 1 145 138 Z" fill="${k}" fill-opacity="0.20"/><line x1="18" y1="82" x2="190" y2="82" stroke="${k}" stroke-opacity="0.25" stroke-width="1.5"/>`;
-        break;
-      case "ortho":
-        body = `<rect x="118" y="28" width="64" height="118" fill="${a}" fill-opacity="0.34"/><rect x="18" y="168" width="110" height="44" fill="${k}" fill-opacity="0.10"/><line x1="118" y1="0" x2="118" y2="265" stroke="${k}" stroke-opacity="0.2" stroke-width="1.5"/>`;
-        break;
-      case "swatches":
-        body = `<rect x="122" y="22" width="58" height="58" rx="4" fill="${a}" fill-opacity="0.92"/><rect x="148" y="64" width="44" height="44" rx="4" fill="${k}" fill-opacity="0.22"/><rect x="18" y="176" width="164" height="22" rx="3" fill="${a}" fill-opacity="0.32"/>`;
-        break;
-      case "slashes":
-        body = `<g stroke="${a}" stroke-width="7" stroke-linecap="square" stroke-opacity="0.88"><line x1="126" y1="36" x2="178" y2="88"/><line x1="106" y1="56" x2="158" y2="108"/><line x1="86" y1="76" x2="138" y2="128"/></g><line x1="0" y1="196" x2="200" y2="196" stroke="${a}" stroke-opacity="0.32" stroke-width="1.5"/>`;
-        break;
-      case "columns":
-        body = `<g fill="${a}" fill-opacity="0.16"><rect x="20" y="0" width="24" height="265"/><rect x="64" y="0" width="24" height="265"/><rect x="108" y="0" width="24" height="265"/><rect x="152" y="0" width="24" height="265"/></g><rect x="152" y="42" width="24" height="84" fill="${a}" fill-opacity="0.88"/>`;
-        break;
-      case "waves":
-        body = `<g fill="none" stroke="${k}" stroke-opacity="0.22" stroke-width="3"><path d="M 0 60 C 50 30 150 90 200 60"/><path d="M 0 84 C 50 54 150 114 200 84"/><path d="M 0 108 C 50 78 150 138 200 108"/><path d="M 0 198 C 50 168 150 228 200 198"/></g><circle cx="158" cy="56" r="14" fill="${k}"/>`;
-        break;
-      case "bauhaus":
-        body = `<path d="M 200 0 L 200 110 A 110 110 0 0 1 90 0 Z" fill="${a}" fill-opacity="0.82"/><path d="M 0 265 L 0 175 A 90 90 0 0 1 90 265 Z" fill="${k}" fill-opacity="0.14"/>`;
-        break;
-      case "dots":
-        body = `<g fill="${a}" fill-opacity="0.28">${[42,74,106,138,170].map(x => [46,78,110,142,174,206].map(y => `<circle cx="${x}" cy="${y}" r="3.5"/>`).join("")).join("")}</g><circle cx="154" cy="62" r="24" fill="${a}" fill-opacity="0.85"/>`;
-        break;
-      case "frame":
-        body = `<rect x="18" y="20" width="164" height="225" fill="none" stroke="${a}" stroke-opacity="0.48" stroke-width="2"/><polygon points="182,20 182,92 110,20" fill="${a}" fill-opacity="0.85"/>`;
-        break;
-      default:
-        body = `<g fill="${a}" fill-opacity="0.22"><rect x="132" y="0" width="12" height="265"/><rect x="154" y="0" width="12" height="265"/><rect x="176" y="0" width="12" height="265"/></g><rect x="20" y="182" width="96" height="10" fill="${a}" fill-opacity="0.8"/>`;
-        break;
-    }
-    return `<svg class="cv-art" viewBox="0 0 200 265" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${body}</svg>`;
-  }
-
-  function createExamFolioRoom() {
-    const room = $("examFolioRoom");
-    if (!room) return null;
-
-    const stage = $("frStage");
-    const shadowsEl = $("frShadows");
-    const booksEl = $("frBooks");
-    const counterEl = $("frCounter");
-    const searchWrap = $("frSearchWrap");
-    const searchInput = $("frSearchInput");
-    const searchDrop = $("frSearchDrop");
-    const shelfWrap = $("frShelfWrap");
-    const shelfBtn = $("frShelfBtn");
-    const shelfCntEl = $("frShelfCnt");
-    const shelfDrop = $("frShelfDrop");
-    const fsBtn = $("frFullscreenBtn");
-    const miniBookBtn = $("frMiniBook");
-    const ctaBtn = $("frToggleLayout");
-    const ctaLabel = $("frCtaLabel");
-    const chipsEl = $("frChips");
-    const closeBtn = $("frFocusClose");
-    const panelEl = $("frFocusPanel");
-    const prevBtn = $("frPrevBook");
-    const nextBtn = $("frNextBook");
-    const focusPosEl = $("frFocusPos");
-    const modeSwitch = $("frModeSwitch");
-    const tooltipEl = $("frTooltip");
-    const toastEl = $("frToast");
-
-    // Precompute per-exam metadata + themes
-    const items = DATA.exams.map((ex, i) => {
+  function getExamItems() {
+    if (examItemsCache) return examItemsCache;
+    examItemsCache = DATA.exams.map((ex, i) => {
       const qs = DATA.exam_questions.filter(q => q.exam_slug === ex.slug);
       const isRE = ex.title.includes(" - RE");
       const termShort = (ex.term || "").replace(/^([A-Z]{2})20(\d{2})$/, "$1$2") || ex.term || `Đề ${i + 1}`;
       const yearMatch = (ex.term || "").match(/20\d{2}/);
       const year = yearMatch ? yearMatch[0] : "2024";
       const typeLabel = isRE ? "FE - RE" : "FE";
-      const multiCnt = qs.filter(q => q.choose > 1).length;
       const hotCnt = qs.filter(q => {
         const u = uniqueMap.get(q.cid);
         return u && u.appearances >= 3;
       }).length;
-      const theme = FOLIO_THEMES[i % FOLIO_THEMES.length];
-      const baseTilt = FOLIO_BASE_TILTS[i % FOLIO_BASE_TILTS.length];
-      const seed = Math.sin(i * 91.7) * 0.5 + 0.5;
-      const note = `Đề thi thật EOS kỳ ${ex.term || termShort} (${isRE ? "đợt thi lại FE-RE" : "đợt thi chính FE"}) gồm ${qs.length} câu hỏi, trong đó có ${hotCnt} câu hay ra thi (≥3 đề) và ${multiCnt} câu chọn nhiều đáp án.`;
       const searchHay = stripAccents([ex.title, ex.term, termShort, year, typeLabel, ex.date, ex.code].filter(Boolean).join(" "));
-      return {
-        idx: i,
-        ex,
-        qs,
-        isRE,
-        termShort,
-        year,
-        typeLabel,
-        multiCnt,
-        hotCnt,
-        theme,
-        baseTilt,
-        seed,
-        note,
-        searchHay,
-      };
+      return { ex, qs, isRE, termShort, year, typeLabel, hotCnt, searchHay };
     });
-
-    // Saved shelf persisted in localStorage
-    let shelfSlugs = [];
-    try {
-      const raw = JSON.parse(localStorage.getItem(SHELF_KEY) || "[]");
-      if (Array.isArray(raw)) shelfSlugs = raw.filter(s => items.some(it => it.ex.slug === s));
-    } catch (e) {}
-    function saveShelf() {
-      try { localStorage.setItem(SHELF_KEY, JSON.stringify(shelfSlugs)); } catch (e) {}
-    }
-
-    // Pre-bake soft Gaussian book shadow sprites once (eliminates 16 live CSS filter:blur passes per frame!)
-    function createShadowSprite(color) {
-      try {
-        const c = document.createElement("canvas");
-        const cw = 128;
-        const ch = 160;
-        c.width = cw;
-        c.height = ch;
-        const ctx = c.getContext("2d");
-        if (!ctx) return "";
-        const padX = 22;
-        const padY = 22;
-        const rw = cw - padX * 2;
-        const rh = ch - padY * 2;
-        const r = 6;
-        const off = 1000;
-        const x = padX - off;
-        const y = padY;
-        ctx.save();
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 17;
-        ctx.shadowOffsetX = off;
-        ctx.shadowOffsetY = 0;
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.lineTo(x + rw - r, y);
-        ctx.quadraticCurveTo(x + rw, y, x + rw, y + r);
-        ctx.lineTo(x + rw, y + rh - r);
-        ctx.quadraticCurveTo(x + rw, y + rh, x + rw - r, y + rh);
-        ctx.lineTo(x + r, y + rh);
-        ctx.quadraticCurveTo(x, y + rh, x, y + rh - r);
-        ctx.lineTo(x, y + r);
-        ctx.quadraticCurveTo(x, y, x + r, y);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-        return `url("${c.toDataURL("image/png")}")`;
-      } catch (e) {
-        return "";
-      }
-    }
-    const shLightImg = createShadowSprite("rgba(30, 58, 95, 0.28)");
-    const shDarkImg = createShadowSprite("rgba(0, 0, 0, 0.65)");
-    if (shLightImg) room.style.setProperty("--fr-shadow-img-light", shLightImg);
-    if (shDarkImg) room.style.setProperty("--fr-shadow-img-dark", shDarkImg);
-
-    // State
-    let W = room.clientWidth || 1100;
-    let H = room.clientHeight || 740;
-    let BW = 136;
-    let BH = BW * 1.327;
-    let BD = BW * 0.085;
-    let SS = 1.5;
-    let roomRect = null;
-    let roomRectDirty = true;
-
-    function getRoomRect() {
-      if (roomRectDirty || !roomRect) {
-        roomRect = room.getBoundingClientRect();
-        roomRectDirty = false;
-      }
-      return roomRect;
-    }
-
-    let layout = "orbit"; // "orbit" | "grid"
-    let focusIdx = null;
-    let focusOpenManual = null;
-    let focusOpenTimer = null;
-    let activeFilterChip = null; // null | "2026" | "2025" | "2024" | "FE" | "RE"
-    let searchQuery = "";
-    let searchSelIdx = 0;
-    let isFullscreen = false;
-    let ringOrder = items.map((_, i) => i);
-
-    let phase = 0;
-    let phaseV = 0;
-    let mx = 0.5;
-    let my = 0.5;
-    let pointerInside = false;
-    let isCoarsePointer = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
-    let hoverIdx = null;
-    let tooltipIdx = -1;
-    let tooltipVisible = false;
-
-    // Drag book / drag stage state
-    let dragBook = null; // { idx, pointerId, startX, startY, lastX, lastY, lastT, vx, vy, moved, curX, curY }
-    let dragStage = null; // { pointerId, startX, startY, lastX, moved }
-
-    // Superellipse arc-length table
-    let ringSamples = [];
-    let ringCum = [];
-    const ringPt = { x: 0, y: 0 };
-    function rebuildRingPath() {
-      const N = 720;
-      const rx = (W < 760 ? 0.44 : 0.415) * W;
-      const ry = (W < 760 ? 0.39 : 0.38) * H;
-      ringSamples = new Array(N + 1);
-      ringCum = new Array(N + 1);
-      let total = 0;
-      for (let i = 0; i <= N; i++) {
-        const th = (i / N) * Math.PI * 2;
-        const c = Math.cos(th);
-        const s = Math.sin(th);
-        const x = Math.sign(c) * Math.pow(Math.abs(c), 0.5) * rx;
-        const y = Math.sign(s) * Math.pow(Math.abs(s), 0.5) * ry;
-        ringSamples[i] = { x, y };
-        if (i > 0) {
-          const dx = x - ringSamples[i - 1].x;
-          const dy = y - ringSamples[i - 1].y;
-          total += Math.hypot(dx, dy);
-        }
-        ringCum[i] = total;
-      }
-      if (total > 0) {
-        for (let i = 0; i <= N; i++) ringCum[i] /= total;
-      }
-    }
-
-    function sampleRingAt(uRaw, out) {
-      const u = ((uRaw % 1) + 1) % 1;
-      const N = ringSamples.length - 1;
-      if (N <= 0) {
-        out.x = 0;
-        out.y = 0;
-        return out;
-      }
-      let lo = 0;
-      let hi = N;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (ringCum[mid] < u) lo = mid + 1;
-        else hi = mid;
-      }
-      const i1 = Math.max(1, lo);
-      const i0 = i1 - 1;
-      const span = ringCum[i1] - ringCum[i0] || 1;
-      const f = (u - ringCum[i0]) / span;
-      const p0 = ringSamples[i0];
-      const p1 = ringSamples[i1];
-      out.x = p0.x + (p1.x - p0.x) * f;
-      out.y = p0.y + (p1.y - p0.y) * f;
-      return out;
-    }
-
-    function measureStage() {
-      const rect = room.getBoundingClientRect();
-      roomRect = rect;
-      roomRectDirty = false;
-      if (rect.width < 40 || rect.height < 40) return;
-      W = rect.width;
-      H = rect.height;
-      if (W < 760) {
-        BW = Math.min(W * 0.27, 118);
-        SS = 1.25;
-      } else if (isFullscreen) {
-        BW = Math.max(122, Math.min(W * 0.114, 196));
-        SS = 1.5;
-      } else {
-        BW = Math.max(102, Math.min(W * 0.106, 150));
-        SS = 1.5;
-      }
-      BH = BW * 1.327;
-      BD = BW * 0.085;
-      room.style.setProperty("--bw", `${BW.toFixed(1)}px`);
-      room.style.setProperty("--bh", `${BH.toFixed(1)}px`);
-      room.style.setProperty("--bd", `${BD.toFixed(1)}px`);
-      room.style.setProperty("--fr-ss", String(SS));
-      rebuildRingPath();
-    }
-
-    // Launch real ITE302c exam sessions from book buttons
-    function launchExam(slug, mode) {
-      if (isFullscreen) setFullscreen(false);
-      const ex = DATA.exams.find(e => e.slug === slug);
-      if (!ex) return;
-      const qs = DATA.exam_questions.filter(q => q.exam_slug === slug);
-      startSession({
-        title: ex.title,
-        code: ex.code || ex.slug,
-        mode,
-        examSlug: slug,
-        questions: qs,
-        durationMin: mode === "exam" ? 60 : 0,
-      });
-    }
-
-    function launchExamFc(slug) {
-      openFlashcardDeck("exam:" + slug, { switchView: true });
-    }
-
-    // Toast helper
-    let frToastTimer = null;
-    function showFrToast(msg) {
-      toastEl.textContent = msg;
-      toastEl.classList.add("show");
-      clearTimeout(frToastTimer);
-      frToastTimer = setTimeout(() => toastEl.classList.remove("show"), 2000);
-    }
-
-    // Build 16 3D books + 16 floor shadows
-    const books = items.map((it, i) => {
-      const sh = document.createElement("div");
-      sh.className = "fr-shadow";
-      shadowsEl.appendChild(sh);
-
-      const el = document.createElement("div");
-      el.className = "fr-book";
-      el.dataset.idx = String(i);
-      el.style.setProperty("--cover-bg", it.theme.cover);
-      el.style.setProperty("--spine-bg", it.theme.spine);
-      el.style.setProperty("--endpaper-bg", it.theme.end);
-      el.style.setProperty("--cover-ink", it.theme.ink);
-
-      const numStr = `NO. ${String(i + 1).padStart(2, "0")}`;
-      el.innerHTML = `
-        <div class="b3d">
-          <div class="b-face b-back"></div>
-          <div class="b-face b-spine"><span>ITE302c · ${escHtml(it.termShort)} ${it.isRE ? "RE" : "FE"}</span></div>
-          <div class="b-face b-fore"></div>
-          <div class="b-face b-top"></div>
-          <div class="b-face b-bottom"></div>
-          <div class="b-face b-page1">
-            <div>
-              <div class="p1-kicker">${escHtml(it.ex.term || it.termShort)} · ${escHtml(it.typeLabel)}</div>
-              <div class="p1-title">${escHtml(it.ex.title)}</div>
-              <div class="p1-note" data-p1-note="${i}"></div>
-            </div>
-            <div class="p1-actions">
-              <div class="p1-btn-row">
-                <button type="button" class="p1-btn" data-p1-practice="${escHtml(it.ex.slug)}">${uiIcon("book")}<span>Ôn tập</span></button>
-                <button type="button" class="p1-btn primary" data-p1-exam="${escHtml(it.ex.slug)}">${uiIcon("exam")}<span>Thi 60'</span></button>
-              </div>
-              <button type="button" class="p1-btn" data-p1-fc="${escHtml(it.ex.slug)}">${uiIcon("flashcard")}<span>Flashcard</span></button>
-            </div>
-            <div class="p1-foot">
-              <span>${it.qs.length} câu</span>
-              <span data-p1-score="${i}">${escHtml(it.ex.date || it.year)}</span>
-            </div>
-          </div>
-          <div class="b-face b-front">
-            <div class="cv">
-              ${buildCoverArtSvg(it.theme)}
-              <div class="cv-sheen" aria-hidden="true"></div>
-              <div class="cv-top">
-                <span>${numStr}</span>
-                <span class="cv-pill">${escHtml(it.typeLabel)}</span>
-              </div>
-              <div class="cv-mid">
-                <div class="cv-term">${escHtml(it.termShort)}</div>
-                <div class="cv-type">${escHtml(it.typeLabel)}</div>
-              </div>
-              <div class="cv-bot">
-                <span>ITE302c · 60c</span>
-                <span data-cv-score="${i}"></span>
-              </div>
-            </div>
-            <div class="inside">
-              <div class="ex-libris">
-                <div class="ex-libris-k">EX LIBRIS · ITE302c</div>
-                <div class="ex-libris-t">${escHtml(it.termShort)} ${escHtml(it.typeLabel)}</div>
-                <div class="ex-libris-s">${escHtml(it.ex.date || it.year)} · 60 câu</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-
-      // Wire page-1 buttons inside the opened hardcover
-      el.querySelectorAll(".p1-btn").forEach(btn => {
-        btn.addEventListener("pointerdown", e => e.stopPropagation());
-      });
-      el.querySelector("[data-p1-practice]").addEventListener("click", e => {
-        e.stopPropagation();
-        launchExam(it.ex.slug, "practice");
-      });
-      el.querySelector("[data-p1-exam]").addEventListener("click", e => {
-        e.stopPropagation();
-        launchExam(it.ex.slug, "exam");
-      });
-      el.querySelector("[data-p1-fc]").addEventListener("click", e => {
-        e.stopPropagation();
-        launchExamFc(it.ex.slug);
-      });
-
-      // Book pointer interactions (hover, drag-to-throw, tap-to-open)
-      el.addEventListener("pointerenter", () => {
-        if (!isCoarsePointer && dragBook === null && focusIdx === null) hoverIdx = i;
-      });
-      el.addEventListener("pointerleave", () => {
-        if (hoverIdx === i) hoverIdx = null;
-      });
-      el.addEventListener("pointerdown", (e) => {
-        if (e.button !== 0 && e.pointerType === "mouse") return;
-        if (e.target.closest(".p1-btn")) return;
-        if (!books[i].active && focusIdx !== i) return;
-        e.stopPropagation();
-
-        // If already focused on this book, allow clicking closed cover to toggle open/close
-        if (focusIdx === i) {
-          focusOpenManual = !(focusOpenManual !== null ? focusOpenManual : books[i].p.open > 0.45);
-          renderFocusPanel(false);
-          return;
-        }
-        if (focusIdx !== null) return;
-
-        roomRectDirty = true;
-        const rect = getRoomRect();
-        const px = e.clientX - rect.left;
-        const py = e.clientY - rect.top;
-        dragBook = {
-          idx: i,
-          pointerId: e.pointerId,
-          startX: px,
-          startY: py,
-          lastX: px,
-          lastY: py,
-          lastT: performance.now(),
-          vx: 0,
-          vy: 0,
-          moved: false,
-          curX: px,
-          curY: py,
-        };
-        hoverIdx = null;
-        if (tooltipVisible) {
-          tooltipVisible = false;
-          tooltipEl.classList.remove("show");
-        }
-        el.classList.add("is-dragging");
-        try { el.setPointerCapture(e.pointerId); } catch (err) {}
-      });
-
-      el.addEventListener("pointermove", (e) => {
-        if (!dragBook || dragBook.idx !== i || dragBook.pointerId !== e.pointerId) return;
-        const rect = getRoomRect();
-        const px = e.clientX - rect.left;
-        const py = e.clientY - rect.top;
-        const now = performance.now();
-        const dtMs = Math.max(4, now - dragBook.lastT);
-        dragBook.vx = (px - dragBook.lastX) / dtMs * 16.67;
-        dragBook.vy = (py - dragBook.lastY) / dtMs * 16.67;
-        dragBook.lastX = px;
-        dragBook.lastY = py;
-        dragBook.lastT = now;
-        dragBook.curX = px;
-        dragBook.curY = py;
-        if (Math.hypot(px - dragBook.startX, py - dragBook.startY) >= 6) {
-          dragBook.moved = true;
-        }
-      });
-
-      const endBookDrag = (e) => {
-        if (!dragBook || dragBook.idx !== i || dragBook.pointerId !== e.pointerId) return;
-        const info = dragBook;
-        dragBook = null;
-        el.classList.remove("is-dragging");
-        try { el.releasePointerCapture(e.pointerId); } catch (err) {}
-
-        if (!info.moved) {
-          openFocus(i);
-        } else {
-          // Throw velocity (pointer velocity * 60) -> flies & springs back!
-          const b = books[i];
-          b.v.x = info.vx * 60;
-          b.v.y = info.vy * 60;
-          b.v.rz += info.vx * 18;
-          b.v.z += 220;
-          const speed = Math.hypot(info.vx, info.vy);
-          if (speed > 2.2) {
-            showFrToast(FOLIO_THROW_TOASTS[Math.floor(Math.random() * FOLIO_THROW_TOASTS.length)]);
-          }
-        }
-      };
-      el.addEventListener("pointerup", endBookDrag);
-      el.addEventListener("pointercancel", endBookDrag);
-
-      booksEl.appendChild(el);
-
-      return {
-        idx: i,
-        item: it,
-        el,
-        sh,
-        frontEl: el.querySelector(".b-front"),
-        sheenEl: el.querySelector(".cv-sheen"),
-        active: true,
-        baseTilt: it.baseTilt,
-        seed: it.seed,
-        released: false,
-        releaseAt: 0.18 + i * 0.055,
-        p: { x: W * 0.5, y: H * 0.52, z: -40, rx: 0, ry: 0, rz: it.baseTilt, s: 0.15, o: 0, open: 0 },
-        v: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 0, o: 0, open: 0 },
-        t: { x: W * 0.5, y: H * 0.52, z: 0, rx: 0, ry: 0, rz: it.baseTilt, s: 1, o: 1, open: 0 },
-        _lastZ: -1,
-        _lastO: "",
-        _lastOpen: 0,
-        _lastGx: 0,
-        _lastHidden: false,
-        _hasInterior: false,
-        _isOpen: false,
-        _lastTx: "",
-        _lastShO: "",
-        _lastShTx: "",
-      };
-    });
-
-    // Cached active index list & O(1) slot lookup (avoids per-frame filter + indexOf)
-    let cachedActiveList = ringOrder.slice();
-    const slotOf = new Int16Array(items.length);
-    function rebuildActiveCache() {
-      cachedActiveList = ringOrder.filter(idx => books[idx].active);
-      slotOf.fill(-1);
-      for (let s = 0; s < cachedActiveList.length; s++) {
-        slotOf[cachedActiveList[s]] = s;
-      }
-    }
-    rebuildActiveCache();
-
-    // Category filter chips
-    const chipDefs = [
-      { id: "2026", label: "2026", match: it => it.year === "2026" },
-      { id: "2025", label: "2025", match: it => it.year === "2025" },
-      { id: "2024", label: "2024", match: it => it.year === "2024" },
-      { id: "FE", label: "FE", match: it => !it.isRE },
-      { id: "RE", label: "FE - RE", match: it => it.isRE },
-    ];
-    chipsEl.innerHTML = chipDefs.map(c => {
-      const cnt = items.filter(c.match).length;
-      return `<button type="button" class="fr-chip" data-chip="${c.id}">${escHtml(c.label)}<span>${cnt}</span></button>`;
-    }).join("");
-
-    chipsEl.querySelectorAll(".fr-chip").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const id = btn.dataset.chip;
-        activeFilterChip = activeFilterChip === id ? null : id;
-        chipsEl.querySelectorAll(".fr-chip").forEach(b => b.classList.toggle("active", b.dataset.chip === activeFilterChip));
-        applyFilters();
-      });
-    });
-
-    function getActiveIndices() {
-      return cachedActiveList;
-    }
-
-    function applyFilters() {
-      const qNorm = stripAccents(searchQuery.trim());
-      const chipObj = chipDefs.find(c => c.id === activeFilterChip) || null;
-      books.forEach(b => {
-        const matchChip = !chipObj || chipObj.match(b.item);
-        const matchQ = !qNorm || b.item.searchHay.includes(qNorm);
-        const wasActive = b.active;
-        b.active = matchChip && matchQ;
-        b.el.classList.toggle("is-inactive", !b.active);
-        if (b.active && !wasActive) {
-          b.v.z += 120;
-          b.v.rz += (Math.random() - 0.5) * 90;
-        }
-      });
-      rebuildActiveCache();
-    }
-
-    // Inline 3D Mini Book in Headline (auto-flips every 2.6s, click shuffles ring!)
-    miniBookBtn.innerHTML = `
-      <span class="fr-mini-inner" id="frMiniInner">
-        <span class="fr-mini-face front" id="frMiniFront"></span>
-        <span class="fr-mini-face back" id="frMiniBack"></span>
-      </span>
-    `;
-    const miniInner = $("frMiniInner");
-    const miniFront = $("frMiniFront");
-    const miniBack = $("frMiniBack");
-    let miniIdx = 0;
-    let miniFlipCount = 0;
-
-    function paintMiniFace(faceEl, it) {
-      faceEl.style.background = it.theme.cover;
-      faceEl.style.color = it.theme.ink;
-      faceEl.innerHTML = `<span>${escHtml(it.termShort)}</span><span style="opacity:.7;font-size:.75em;">${it.isRE ? "RE" : "FE"}</span>`;
-    }
-    paintMiniFace(miniFront, items[0]);
-    paintMiniFace(miniBack, items[1]);
-
-    let miniTimer = null;
-    function stepMiniBook() {
-      miniFlipCount += 1;
-      miniIdx = (miniIdx + 1) % items.length;
-      const isBackShowing = miniFlipCount % 2 === 1;
-      paintMiniFace(isBackShowing ? miniBack : miniFront, items[miniIdx]);
-      miniInner.style.transform = `rotateY(${miniFlipCount * 180}deg)`;
-    }
-    function startMiniTimer() {
-      stopMiniTimer();
-      miniTimer = setInterval(stepMiniBook, 2600);
-    }
-    function stopMiniTimer() {
-      if (miniTimer) { clearInterval(miniTimer); miniTimer = null; }
-    }
-
-    miniBookBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      // Shuffle ring order & tilts and kick spring velocities!
-      ringOrder = shuffleArray(ringOrder);
-      rebuildActiveCache();
-      books.forEach(b => {
-        b.baseTilt = (Math.random() * 2 - 1) * 19;
-        b.v.rz += (Math.random() - 0.5) * 260;
-        b.v.z += 120 + Math.random() * 140;
-      });
-      phaseV += 0.08;
-      stepMiniBook();
-      showFrToast("Đã xáo trộn kệ đề");
-    });
-
-    // Orbit <-> Grid layout toggle
-    function setLayout(nextLayout) {
-      if (layout === nextLayout) return;
-      layout = nextLayout;
-      const isGrid = layout === "grid";
-      room.classList.toggle("is-grid", isGrid);
-      ctaLabel.textContent = isGrid ? "Vòng xoay" : "Dạng lưới";
-      modeSwitch.querySelectorAll(".fr-ms-btn").forEach(b => b.classList.toggle("active", b.dataset.frlayout === layout));
-      // Energetic morph kick
-      books.forEach(b => {
-        b.v.rz += (Math.random() - 0.5) * 200;
-        b.v.z += 90 + Math.random() * 120;
-      });
-    }
-
-    ctaBtn.addEventListener("click", () => setLayout(layout === "orbit" ? "grid" : "orbit"));
-    modeSwitch.querySelectorAll(".fr-ms-btn").forEach(btn => {
-      btn.addEventListener("click", () => setLayout(btn.dataset.frlayout));
-    });
-
-    // Fullscreen Folio Room toggle
-    function setFullscreen(enabled) {
-      isFullscreen = !!enabled;
-      room.classList.toggle("is-fullscreen", isFullscreen);
-      document.body.classList.toggle("fr-room-fullscreen", isFullscreen);
-      fsBtn.innerHTML = isFullscreen
-        ? `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`
-        : `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
-      fsBtn.title = isFullscreen ? "Thu nhỏ phòng sách (Esc)" : "Mở rộng phòng sách toàn màn hình";
-      syncRunning();
-      requestAnimationFrame(() => measureStage());
-    }
-    fsBtn.addEventListener("click", () => setFullscreen(!isFullscreen));
-
-    // Search with accent-insensitive match + highlight dropdown
-    function highlightMatch(raw, query) {
-      const qClean = query.trim();
-      if (!qClean) return escHtml(raw);
-      const normRaw = stripAccents(raw);
-      const normQ = stripAccents(qClean);
-      const pos = normRaw.indexOf(normQ);
-      if (pos < 0) return escHtml(raw);
-      return `${escHtml(raw.slice(0, pos))}<mark>${escHtml(raw.slice(pos, pos + normQ.length))}</mark>${escHtml(raw.slice(pos + normQ.length))}`;
-    }
-
-    let searchResults = [];
-    function renderSearchDrop() {
-      const q = searchQuery.trim();
-      if (!q) {
-        searchDrop.classList.remove("open");
-        searchDrop.innerHTML = "";
-        searchResults = [];
-        return;
-      }
-      const normQ = stripAccents(q);
-      searchResults = items.filter(it => it.searchHay.includes(normQ));
-      if (searchSelIdx >= searchResults.length) searchSelIdx = 0;
-
-      if (!searchResults.length) {
-        searchDrop.innerHTML = `<div class="fr-s-empty">Không tìm thấy đề phù hợp với "${escHtml(q)}"…</div>`;
-        searchDrop.classList.add("open");
-        return;
-      }
-      searchDrop.innerHTML = searchResults.map((it, idx) => {
-        const best = progress.examBest[it.ex.slug];
-        const scorePart = best ? ` · ${(best.pct / 10).toFixed(1)}đ` : "";
-        return `
-          <button type="button" class="fr-s-item ${idx === searchSelIdx ? "active" : ""}" data-sidx="${it.idx}">
-            <span class="fr-s-thumb" style="background:${it.theme.cover};color:${it.theme.ink};">
-              <span>${escHtml(it.termShort)}</span>
-              <span style="opacity:.75;">${it.isRE ? "RE" : "FE"}</span>
-            </span>
-            <span class="fr-s-info">
-              <div class="fr-s-title">${highlightMatch(it.ex.title, q)}</div>
-              <div class="fr-s-sub">${escHtml(it.ex.term || it.termShort)} · 60 câu${it.ex.date ? " · " + escHtml(it.ex.date) : ""}${scorePart}</div>
-            </span>
-          </button>
-        `;
-      }).join("");
-      searchDrop.classList.add("open");
-      searchDrop.querySelectorAll(".fr-s-item").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const bookIdx = Number(btn.dataset.sidx);
-          searchDrop.classList.remove("open");
-          searchInput.blur();
-          openFocus(bookIdx);
-        });
-      });
-    }
-
-    searchInput.addEventListener("input", () => {
-      searchQuery = searchInput.value;
-      searchSelIdx = 0;
-      applyFilters();
-      renderSearchDrop();
-    });
-    searchInput.addEventListener("focus", () => {
-      if (searchQuery.trim()) renderSearchDrop();
-    });
-    searchInput.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        searchDrop.classList.remove("open");
-        searchInput.blur();
-        return;
-      }
-      if (!searchResults.length) return;
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        searchSelIdx = (searchSelIdx + 1) % searchResults.length;
-        renderSearchDrop();
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        searchSelIdx = (searchSelIdx - 1 + searchResults.length) % searchResults.length;
-        renderSearchDrop();
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        const chosen = searchResults[searchSelIdx];
-        if (chosen) {
-          searchDrop.classList.remove("open");
-          searchInput.blur();
-          openFocus(chosen.idx);
-        }
-      }
-    });
-
-    // My Shelf ("Kệ ôn") dropdown + arc flying animation
-    function renderShelfUI(bump = false) {
-      shelfCntEl.textContent = String(shelfSlugs.length);
-      if (bump) {
-        shelfBtn.classList.remove("bump");
-        void shelfBtn.offsetWidth;
-        shelfBtn.classList.add("bump");
-      }
-      if (!shelfSlugs.length) {
-        shelfDrop.innerHTML = `<div class="fr-shelf-empty">Chưa có đề nào trên kệ ôn.<br/>Mở một cuốn sách và bấm <strong>Lưu vào kệ</strong>.</div>`;
-        return;
-      }
-      const savedItems = shelfSlugs.map(slug => items.find(it => it.ex.slug === slug)).filter(Boolean);
-      shelfDrop.innerHTML = `
-        <div class="fr-shelf-head">Kệ ôn của bạn (${savedItems.length})</div>
-        <div class="fr-shelf-grid">
-          ${savedItems.map(it => `
-            <button type="button" class="fr-shelf-mini" data-shelf-idx="${it.idx}">
-              <span class="fr-shelf-cover" style="background:${it.theme.cover};color:${it.theme.ink};">
-                <span>${escHtml(it.termShort)}</span>
-                <span style="opacity:.75;font-size:8px;">${escHtml(it.typeLabel)}</span>
-              </span>
-              <span class="fr-shelf-mini-lbl">${escHtml(it.termShort)} ${it.isRE ? "RE" : "FE"}</span>
-            </button>
-          `).join("")}
-        </div>
-      `;
-      shelfDrop.querySelectorAll(".fr-shelf-mini").forEach(btn => {
-        btn.addEventListener("click", () => {
-          shelfDrop.classList.remove("open");
-          shelfBtn.setAttribute("aria-expanded", "false");
-          openFocus(Number(btn.dataset.shelfIdx));
-        });
-      });
-    }
-
-    shelfBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const willOpen = !shelfDrop.classList.contains("open");
-      shelfDrop.classList.toggle("open", willOpen);
-      shelfBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
-    });
-
-    function flyCoverToShelf(bookIdx) {
-      const b = books[bookIdx];
-      const coverEl = b.el.querySelector(".b-front .cv");
-      if (!coverEl) return;
-      const from = coverEl.getBoundingClientRect();
-      const to = shelfCntEl.getBoundingClientRect();
-      const clone = document.createElement("div");
-      clone.className = "fr-fly-clone";
-      clone.style.left = `${from.left}px`;
-      clone.style.top = `${from.top}px`;
-      clone.style.width = `${Math.max(48, from.width)}px`;
-      clone.style.height = `${Math.max(64, from.height)}px`;
-      clone.style.background = b.item.theme.cover;
-      clone.style.color = b.item.theme.ink;
-      clone.style.display = "flex";
-      clone.style.flexDirection = "column";
-      clone.style.justifyContent = "space-between";
-      clone.style.padding = "10px";
-      clone.style.fontFamily = '"Inter Tight", sans-serif';
-      clone.style.fontWeight = "700";
-      clone.innerHTML = `<div style="font-size:11px;opacity:.8;">ITE302c</div><div style="font-size:26px;line-height:.95;letter-spacing:-.04em;">${escHtml(b.item.termShort)}</div><div style="font-size:12px;">${escHtml(b.item.typeLabel)}</div>`;
-      document.body.appendChild(clone);
-
-      const x0 = from.left + from.width / 2;
-      const y0 = from.top + from.height / 2;
-      const x2 = to.left + to.width / 2;
-      const y2 = to.top + to.height / 2;
-      const cx = (x0 + x2) / 2;
-      const cy = Math.min(y0, y2) - 130;
-      const t0 = performance.now();
-      const dur = 900;
-
-      function tickFly(now) {
-        const u = Math.min(1, (now - t0) / dur);
-        const ease = 1 - Math.pow(1 - u, 3);
-        const inv = 1 - ease;
-        const x = inv * inv * x0 + 2 * inv * ease * cx + ease * ease * x2;
-        const y = inv * inv * y0 + 2 * inv * ease * cy + ease * ease * y2;
-        const sc = 1 - ease * 0.92;
-        const rot = ease * 380;
-        clone.style.transform = `translate3d(${x - x0}px, ${y - y0}px, 0) rotate(${rot}deg) scale(${sc})`;
-        clone.style.opacity = String(1 - Math.max(0, (u - 0.72) / 0.28));
-        if (u < 1) {
-          requestAnimationFrame(tickFly);
-        } else {
-          clone.remove();
-          renderShelfUI(true);
-        }
-      }
-      requestAnimationFrame(tickFly);
-    }
-
-    // Focus View (open book + swing cover after 650ms + side panel)
-    function renderFocusPanel(animateIn = true) {
-      if (focusIdx === null) return;
-      const it = items[focusIdx];
-      const best = progress.examBest[it.ex.slug];
-      const done = it.qs.filter(q => progress.mastered[q.cid]).length;
-      const isSaved = shelfSlugs.includes(it.ex.slug);
-      const isOpen = focusOpenManual !== null ? focusOpenManual : true;
-
-      const scoreBadge = best
-        ? `<span class="fr-p-score-badge ${best.pct < 50 ? "fail" : ""}">${(best.pct / 10).toFixed(1)}đ (${best.score}/${best.total})</span>`
-        : "";
-
-      panelEl.classList.remove("in");
-      panelEl.innerHTML = `
-        <div class="fr-p-eyebrow">
-          <span>${escHtml(it.ex.term || it.termShort)} · ${escHtml(it.typeLabel)}${it.ex.date ? " · " + escHtml(it.ex.date) : ""}</span>
-          ${scoreBadge}
-        </div>
-        <h3 class="fr-p-title">${escHtml(it.ex.title)}</h3>
-        ${it.ex.code ? `<div class="fr-p-author">${escHtml(it.ex.code)}</div>` : ""}
-        <div class="fr-p-meta">
-          <div>
-            <div class="fr-p-meta-k">Số câu</div>
-            <div class="fr-p-meta-v">${it.qs.length} câu</div>
-          </div>
-          <div>
-            <div class="fr-p-meta-k">Đã thuộc</div>
-            <div class="fr-p-meta-v">${done}/${it.qs.length}</div>
-          </div>
-          <div>
-            <div class="fr-p-meta-k">Cao nhất</div>
-            <div class="fr-p-meta-v">${best ? (best.pct / 10).toFixed(1) + "đ" : "—"}</div>
-          </div>
-        </div>
-        <div class="fr-p-exam-actions">
-          <button type="button" class="fr-p-btn" id="frBtnPractice">${uiIcon("book")}<span>Ôn tập</span></button>
-          <button type="button" class="fr-p-btn primary" id="frBtnExam">${uiIcon("exam")}<span>Thi 60'</span></button>
-          <button type="button" class="fr-p-btn" id="frBtnFc">${uiIcon("flashcard")}<span>Flashcard</span></button>
-        </div>
-        <div class="fr-p-book-actions">
-          <button type="button" class="fr-p-btn subtle" id="frBtnToggleCover">${isOpen ? "Đóng bìa" : "Mở bìa"}</button>
-          <button type="button" class="fr-p-btn subtle ${isSaved ? "saved" : ""}" id="frBtnSaveShelf">${isSaved ? "Đã lưu ✓" : "+ Lưu kệ"}</button>
-        </div>
-      `;
-
-      $("frBtnPractice").addEventListener("click", () => launchExam(it.ex.slug, "practice"));
-      $("frBtnExam").addEventListener("click", () => launchExam(it.ex.slug, "exam"));
-      $("frBtnFc").addEventListener("click", () => launchExamFc(it.ex.slug));
-      $("frBtnToggleCover").addEventListener("click", () => {
-        clearTimeout(focusOpenTimer);
-        const curOpen = focusOpenManual !== null ? focusOpenManual : books[focusIdx].p.open > 0.45;
-        focusOpenManual = !curOpen;
-        $("frBtnToggleCover").textContent = focusOpenManual ? "Đóng bìa" : "Mở bìa";
-      });
-      $("frBtnSaveShelf").addEventListener("click", () => {
-        const idxSaved = shelfSlugs.indexOf(it.ex.slug);
-        if (idxSaved >= 0) {
-          shelfSlugs.splice(idxSaved, 1);
-          saveShelf();
-          renderShelfUI(false);
-          $("frBtnSaveShelf").classList.remove("saved");
-          $("frBtnSaveShelf").textContent = "+ Lưu kệ";
-          showFrToast("Đã gỡ khỏi kệ");
-        } else {
-          shelfSlugs.unshift(it.ex.slug);
-          saveShelf();
-          $("frBtnSaveShelf").classList.add("saved");
-          $("frBtnSaveShelf").textContent = "Đã lưu ✓";
-          flyCoverToShelf(focusIdx);
-          showFrToast("Đã lưu vào kệ");
-        }
-      });
-
-      const activeList = getActiveIndices();
-      const pos = Math.max(0, activeList.indexOf(focusIdx));
-      focusPosEl.textContent = `${pos + 1} / ${Math.max(1, activeList.length)}`;
-
-      if (animateIn) {
-        requestAnimationFrame(() => requestAnimationFrame(() => panelEl.classList.add("in")));
-      } else {
-        panelEl.classList.add("in");
-      }
-    }
-
-    function openFocus(bookIdx) {
-      clearTimeout(focusOpenTimer);
-      focusIdx = bookIdx;
-      focusOpenManual = false; // start closed, swing open at 650ms!
-      hoverIdx = null;
-      if (tooltipVisible) {
-        tooltipVisible = false;
-        tooltipEl.classList.remove("show");
-      }
-      searchDrop.classList.remove("open");
-      shelfDrop.classList.remove("open");
-      room.classList.add("is-focus");
-      renderFocusPanel(true);
-
-      // Smoothly frame the Folio Room if partially scrolled off-screen
-      if (!isFullscreen) {
-        const r = room.getBoundingClientRect();
-        if (r.top < 54 || r.bottom > window.innerHeight + 20) {
-          room.scrollIntoView({ behavior: "smooth", block: "center" });
-        }
-      }
-
-      focusOpenTimer = setTimeout(() => {
-        if (focusIdx === bookIdx && focusOpenManual === false) {
-          focusOpenManual = true;
-          const btn = $("frBtnToggleCover");
-          if (btn) btn.textContent = "Đóng bìa";
-        }
-      }, 650);
-    }
-
-    function closeFocus() {
-      if (focusIdx === null) return;
-      clearTimeout(focusOpenTimer);
-      focusIdx = null;
-      focusOpenManual = null;
-      room.classList.remove("is-focus");
-      panelEl.classList.remove("in");
-    }
-
-    function stepFocus(dir) {
-      if (focusIdx === null) return;
-      const list = getActiveIndices();
-      if (!list.length) return;
-      const cur = list.indexOf(focusIdx);
-      const next = list[(cur + dir + list.length) % list.length];
-      openFocus(next);
-    }
-
-    closeBtn.addEventListener("click", closeFocus);
-    prevBtn.addEventListener("click", () => stepFocus(-1));
-    nextBtn.addEventListener("click", () => stepFocus(1));
-
-    // Empty stage interactions: cursor parallax, drag-to-spin, passive wheel spin, click-bg-to-close
-    room.addEventListener("pointerenter", () => {
-      roomRectDirty = true;
-    });
-
-    room.addEventListener("pointermove", (e) => {
-      if (e.pointerType === "touch") return;
-      const rect = getRoomRect();
-      mx = Math.max(0, Math.min(1, (e.clientX - rect.left) / (rect.width || 1)));
-      my = Math.max(0, Math.min(1, (e.clientY - rect.top) / (rect.height || 1)));
-      pointerInside = true;
-
-      if (hoverIdx !== null && focusIdx === null && dragBook === null && dragStage === null) {
-        if (tooltipIdx !== hoverIdx) {
-          tooltipIdx = hoverIdx;
-          const it = items[hoverIdx];
-          const best = progress.examBest[it.ex.slug];
-          tooltipEl.innerHTML = `${escHtml(it.ex.title)}<span>${best ? (best.pct / 10).toFixed(1) + "đ" : "60 câu"}</span>`;
-        }
-        tooltipEl.style.transform = `translate3d(${(e.clientX - rect.left).toFixed(1)}px, ${(e.clientY - rect.top).toFixed(1)}px, 0) translate(-50%, -135%)`;
-        if (!tooltipVisible) {
-          tooltipVisible = true;
-          tooltipEl.classList.add("show");
-        }
-      } else if (tooltipVisible) {
-        tooltipVisible = false;
-        tooltipEl.classList.remove("show");
-      }
-    });
-
-    room.addEventListener("pointerleave", () => {
-      pointerInside = false;
-      hoverIdx = null;
-      if (tooltipVisible) {
-        tooltipVisible = false;
-        tooltipEl.classList.remove("show");
-      }
-    });
-
-    stage.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 && e.pointerType === "mouse") return;
-      if (e.target.closest(".fr-book")) return;
-      shelfDrop.classList.remove("open");
-      searchDrop.classList.remove("open");
-      roomRectDirty = true;
-      const rect = getRoomRect();
-      const px = e.clientX - rect.left;
-      const py = e.clientY - rect.top;
-      dragStage = { pointerId: e.pointerId, startX: px, startY: py, lastX: px, moved: false };
-      if (focusIdx === null && layout === "orbit") stage.classList.add("is-spinning");
-      try { stage.setPointerCapture(e.pointerId); } catch (err) {}
-    });
-
-    stage.addEventListener("pointermove", (e) => {
-      if (!dragStage || dragStage.pointerId !== e.pointerId) return;
-      const rect = getRoomRect();
-      const px = e.clientX - rect.left;
-      const py = e.clientY - rect.top;
-      const dx = px - dragStage.lastX;
-      dragStage.lastX = px;
-      if (Math.hypot(px - dragStage.startX, py - dragStage.startY) >= 6) dragStage.moved = true;
-      if (focusIdx === null && layout === "orbit") {
-        phaseV += dx * 0.00055;
-      }
-    });
-
-    const endStageDrag = (e) => {
-      if (!dragStage || dragStage.pointerId !== e.pointerId) return;
-      const wasMoved = dragStage.moved;
-      dragStage = null;
-      stage.classList.remove("is-spinning");
-      try { stage.releasePointerCapture(e.pointerId); } catch (err) {}
-      if (!wasMoved && focusIdx !== null) closeFocus();
-    };
-    stage.addEventListener("pointerup", endStageDrag);
-    stage.addEventListener("pointercancel", endStageDrag);
-
-    // Wheel spins orbit ring (non-blocking when embedded on Home; locks scroll in Fullscreen!)
-    room.addEventListener("wheel", (e) => {
-      if (focusIdx !== null || layout !== "orbit") return;
-      if (e.target.closest(".fr-search-drop, .fr-shelf-drop")) return;
-      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      phaseV += delta * 0.00009;
-      if (isFullscreen || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-        e.preventDefault();
-      }
-    }, { passive: false });
-
-    // Close dropdowns on outside click
-    document.addEventListener("click", (e) => {
-      if (!searchWrap.contains(e.target)) searchDrop.classList.remove("open");
-      if (!shelfWrap.contains(e.target)) {
-        shelfDrop.classList.remove("open");
-        shelfBtn.setAttribute("aria-expanded", "false");
-      }
-    });
-
-    // Update dynamic scores & mastered progress on covers, page 1, counter, and open panel
-    function refreshProgress() {
-      let doneExams = 0;
-      items.forEach((it, i) => {
-        const best = progress.examBest[it.ex.slug];
-        if (best) doneExams += 1;
-        const done = it.qs.filter(q => progress.mastered[q.cid]).length;
-
-        const cvScore = books[i].el.querySelector(`[data-cv-score="${i}"]`);
-        if (cvScore) {
-          if (best) {
-            cvScore.className = `cv-score ${best.pct < 50 ? "fail" : ""}`;
-            cvScore.textContent = `${(best.pct / 10).toFixed(1)}đ`;
-          } else {
-            cvScore.className = "";
-            cvScore.textContent = it.ex.date || it.year;
-          }
-        }
-
-        const p1Note = books[i].el.querySelector(`[data-p1-note="${i}"]`);
-        if (p1Note) {
-          p1Note.textContent = `Thuộc ${done}/${it.qs.length} · ${it.hotCnt} hay ra thi`;
-        }
-
-        const p1Score = books[i].el.querySelector(`[data-p1-score="${i}"]`);
-        if (p1Score) {
-          p1Score.textContent = best ? `${(best.pct / 10).toFixed(1)}đ` : (it.ex.date || it.year);
-        }
-      });
-
-      counterEl.textContent = doneExams > 0
-        ? `16 đề · Đã thi ${doneExams}/16`
-        : `16 đề · 960 câu`;
-
-      tooltipIdx = -1;
-      renderShelfUI(false);
-      if (focusIdx !== null) renderFocusPanel(false);
-    }
-
-    // Pre-allocated depth sort table (zero per-frame allocations)
-    const order = items.map((_, i) => ({ i, depth: 0 }));
-
-    let rafId = 0;
-    let lastNow = 0;
-    let elapsed = 0;
-    let isHomeActive = true;
-    let isInViewport = true;
-    let isPageVisible = !document.hidden;
-
-    function computeTargets(tSec) {
-      const nActive = cachedActiveList.length;
-      const isMobile = W < 760;
-      const cx = W * 0.5;
-      const cy = H * 0.53;
-      const pxCursor = mx * W;
-      const pyCursor = my * H;
-
-      // Grid geometry
-      let cols = 8;
-      if (isMobile) cols = nActive <= 9 ? 3 : 4;
-      else if (W < 1020) cols = Math.min(nActive, 6);
-      else cols = nActive <= 4 ? nActive : (nActive <= 6 ? nActive : (nActive <= 8 ? 4 : 8));
-      cols = Math.max(1, cols);
-      const rows = Math.max(1, Math.ceil(nActive / cols));
-      const gridAreaH = isMobile ? H * 0.46 : H * 0.44;
-      const gridAreaW = W * (isMobile ? 0.90 : 0.90);
-      const gridScale = Math.min(
-        isMobile ? 0.68 : 0.78,
-        (gridAreaH / rows) / (BH * 1.15),
-        (gridAreaW / cols) / (BW * 1.15)
-      );
-      const cellW = BW * gridScale * 1.16;
-      const cellH = BH * gridScale * 1.16;
-      const gridTopY = (isMobile ? H * 0.68 : H * 0.695) - ((rows - 1) * cellH) / 2;
-      const invActive = 1 / Math.max(1, nActive);
-      const phaseNorm = phase / (Math.PI * 2);
-      const clearHalfW = 0.24 * W;
-      const clearLift = isFullscreen ? (0.12 * H + 0.22 * BH) : (0.06 * H + 0.12 * BH);
-      const repelR = 1.25 * BW;
-
-      for (let i = 0; i < books.length; i++) {
-        const b = books[i];
-        const t = b.t;
-        if (!b.released && elapsed >= b.releaseAt) b.released = true;
-
-        // Intro hold at center before staggered burst
-        if (!b.released) {
-          t.x = W * 0.5;
-          t.y = H * 0.52;
-          t.z = -40;
-          t.rx = 0;
-          t.ry = 0;
-          t.rz = b.baseTilt;
-          t.s = 0.15;
-          t.o = 0;
-          t.open = 0;
-          continue;
-        }
-
-        // Dragged book follows pointer tightly
-        if (dragBook && dragBook.idx === i) {
-          t.x = dragBook.curX;
-          t.y = dragBook.curY;
-          t.z = 110;
-          t.s = 1.1;
-          t.o = 1;
-          t.rz = b.baseTilt + Math.max(-35, Math.min(35, dragBook.vx * 2.2));
-          t.ry = Math.max(-32, Math.min(32, dragBook.vx * 3));
-          t.rx = Math.max(-28, Math.min(28, -dragBook.vy * 3));
-          t.open = 0.04;
-          continue;
-        }
-
-        // Focus Mode
-        if (focusIdx !== null) {
-          if (i === focusIdx) {
-            if (isMobile) {
-              const sFocus = Math.min(1.18, (0.31 * H) / BH, (0.44 * W) / BW);
-              t.s = sFocus;
-              t.x = W * 0.5 + (focusOpenManual ? BW * sFocus * 0.44 : 0);
-              t.y = H * 0.27;
-            } else {
-              const maxScaleByWidth = (0.52 * W - 46) / (2.02 * BW);
-              const sFocus = Math.min(1.58, (0.55 * H) / BH, maxScaleByWidth);
-              t.s = Math.max(0.75, sFocus);
-              t.x = Math.max(BW * t.s * 1.48 + 24, 0.52 * W - (BW * t.s) / 2 - 22);
-              t.y = H * 0.50;
-            }
-            t.z = 120;
-            t.rz = 0;
-            t.rx = (my - 0.5) * -3.5;
-            t.ry = -4 + (mx - 0.5) * 6;
-            t.o = 1;
-            t.open = focusOpenManual ? 0.92 : 0.06;
-          } else {
-            // Fly other books radially outward and fade out
-            const ang = Math.atan2(b.p.y - H * 0.5, b.p.x - W * 0.5) || (i * 0.4);
-            t.x = W * 0.5 + Math.cos(ang) * W * 0.68;
-            t.y = H * 0.5 + Math.sin(ang) * H * 0.68;
-            t.z = -90;
-            t.rx = 0;
-            t.ry = 0;
-            t.rz = b.baseTilt * 1.6;
-            t.s = 0.72;
-            t.o = 0;
-            t.open = 0;
-          }
-          continue;
-        }
-
-        // Filtered-out inactive book falls below screen
-        if (!b.active) {
-          t.x = t.x || cx;
-          t.y = H + BH * 1.25;
-          t.z = -120;
-          t.rx = 18;
-          t.ry = 0;
-          t.rz = b.baseTilt * 2.2;
-          t.s = 0.6;
-          t.o = 0;
-          t.open = 0;
-          continue;
-        }
-
-        const slot = slotOf[i];
-        const depth = 0.6 + b.seed * 0.8;
-
-        if (layout === "grid") {
-          const r = Math.floor(slot / cols);
-          const c = slot % cols;
-          const itemsInRow = r === rows - 1 ? (nActive - r * cols) : cols;
-          const rowStartX = W * 0.5 - ((itemsInRow - 1) * cellW) / 2;
-          let gx = rowStartX + c * cellW + (mx - 0.5) * -12 * depth;
-          let gy = gridTopY + r * cellH + (my - 0.5) * -8 * depth;
-          let gz = 0;
-          let gs = gridScale;
-          let grz = b.baseTilt * 0.16;
-          let gOpen = 0;
-
-          if (hoverIdx === i) {
-            gz = 70;
-            gs = gridScale * 1.12;
-            grz = 0;
-            gOpen = 0.08;
-          }
-          t.x = gx;
-          t.y = gy;
-          t.z = gz;
-          t.rx = (my - 0.5) * -10;
-          t.ry = (mx - 0.5) * 14;
-          t.rz = grz;
-          t.s = gs;
-          t.o = 1;
-          t.open = gOpen;
-          continue;
-        }
-
-        // ORBIT MODE (Arc-length evenly spaced superellipse)
-        const u = phaseNorm + slot * invActive;
-        sampleRingAt(u, ringPt);
-        let ox = ringPt.x;
-        let oy = ringPt.y;
-        let os = 1;
-
-        // Top clearance for wordmark & pill search (gently rises & parts around search bar)
-        if (oy < 0 && Math.abs(ox) < clearHalfW) {
-          const k = Math.cos((ox / clearHalfW) * (Math.PI * 0.5));
-          oy -= k * clearLift;
-          ox += (ox < 0 ? -1 : 1) * k * 0.055 * W;
-          os *= (1 - 0.24 * k);
-        }
-
-        let x = cx + ox + (mx - 0.5) * -38 * depth;
-        let y = cy + oy + (my - 0.5) * -26 * depth + Math.sin(tSec * 0.7 + i * 1.7) * 5;
-        let z = (b.seed - 0.5) * 24;
-        let rz = b.baseTilt + Math.sin(tSec * 0.55 + i * 1.3) * 2.2;
-        let open = 0;
-
-        // Cursor repel inside 1.25 * BW (when not hovering this exact book)
-        if (pointerInside && !isCoarsePointer && hoverIdx !== i) {
-          const dx = x - pxCursor;
-          const dy = y - pyCursor;
-          const distSq = dx * dx + dy * dy;
-          if (distSq > 0.000001 && distSq < repelR * repelR) {
-            const dist = Math.sqrt(distSq);
-            const push = (1 - dist / repelR) * 0.35 * BW;
-            x += (dx / dist) * push;
-            y += (dy / dist) * push;
-          }
-        }
-
-        // Hover lift + straighten + slight cover crack
-        if (hoverIdx === i) {
-          z = 70;
-          os *= 1.07;
-          rz *= 0.45;
-          open = 0.06;
-        }
-
-        t.x = x;
-        t.y = y;
-        t.z = z;
-        t.rx = (my - 0.5) * -16;
-        t.ry = (mx - 0.5) * 22;
-        t.rz = rz;
-        t.s = os;
-        t.o = 1;
-        t.open = open;
-      }
-    }
-
-    function tick(now) {
-      if (!rafId) return;
-      const dt = lastNow ? Math.min(0.033, (now - lastNow) / 1000) : 0.016;
-      lastNow = now;
-      elapsed += dt;
-
-      if (focusIdx === null && layout === "orbit") {
-        phase += 0.035 * dt + phaseV;
-        phaseV *= 0.93;
-      } else {
-        phaseV *= 0.85;
-      }
-
-      computeTargets(elapsed);
-
-      // Unrolled 4-substep spring integration (zero dynamic key lookup)
-      const sub = dt * 0.25;
-      const nBooks = books.length;
-      for (let i = 0; i < nBooks; i++) {
-        const b = books[i];
-        const p = b.p;
-        const v = b.v;
-        const t = b.t;
-        const isDragged = dragBook && dragBook.idx === i;
-        if (isDragged) {
-          p.x = t.x;
-          p.y = t.y;
-          v.x = 0;
-          v.y = 0;
-        }
-        for (let step = 0; step < 4; step++) {
-          if (!isDragged) {
-            v.x += ((t.x - p.x) * 120 - v.x * 17) * sub;
-            p.x += v.x * sub;
-            v.y += ((t.y - p.y) * 120 - v.y * 17) * sub;
-            p.y += v.y * sub;
-          }
-          v.z += ((t.z - p.z) * 140 - v.z * 20) * sub;
-          p.z += v.z * sub;
-          v.rx += ((t.rx - p.rx) * 160 - v.rx * 18) * sub;
-          p.rx += v.rx * sub;
-          v.ry += ((t.ry - p.ry) * 160 - v.ry * 18) * sub;
-          p.ry += v.ry * sub;
-          v.rz += ((t.rz - p.rz) * 120 - v.rz * 15) * sub;
-          p.rz += v.rz * sub;
-          v.s += ((t.s - p.s) * 170 - v.s * 21) * sub;
-          p.s += v.s * sub;
-          v.o += ((t.o - p.o) * 90 - v.o * 19) * sub;
-          p.o += v.o * sub;
-          v.open += ((t.open - p.open) * 110 - v.open * 20) * sub;
-          p.open += v.open * sub;
-        }
-        order[i].i = i;
-        order[i].depth = p.z + (i === focusIdx ? 500 : 0) + (isDragged ? 400 : 0) + (i === hoverIdx ? 200 : 0);
-      }
-
-      // In-place depth sort
-      order.sort((a, b) => a.depth - b.depth);
-
-      const halfRW = BW * SS * 0.5;
-      const halfRH = BH * SS * 0.5;
-      const invSS = 1 / SS;
-      const halfBWPad = BW * 0.5 + 32;
-      const halfBHPad = BH * 0.5 + 32;
-
-      for (let rank = 0; rank < nBooks; rank++) {
-        const idx = order[rank].i;
-        const b = books[idx];
-        const p = b.p;
-        const clampedO = p.o <= 0 ? 0 : (p.o >= 1 ? 1 : p.o);
-
-        // Skip DOM updates for fully hidden off-screen / faded-out books
-        if (clampedO < 0.004 && b.t.o === 0) {
-          if (!b._lastHidden) {
-            b._lastHidden = true;
-            b.el.style.visibility = "hidden";
-            b.sh.style.visibility = "hidden";
-          }
-          continue;
-        }
-        if (b._lastHidden) {
-          b._lastHidden = false;
-          b.el.style.visibility = "";
-          b.sh.style.visibility = "";
-        }
-
-        const zIdx = 10 + rank;
-        if (zIdx !== b._lastZ) {
-          b._lastZ = zIdx;
-          b.el.style.zIndex = String(zIdx);
-        }
-
-        const oStr = clampedO >= 0.996 ? "" : clampedO.toFixed(3);
-        if (oStr !== b._lastO) {
-          b._lastO = oStr;
-          b.el.style.opacity = oStr;
-        }
-
-        const sc = Math.max(0.05, p.s) * invSS;
-        const tx = `translate3d(${(p.x - halfRW).toFixed(1)}px,${(p.y - halfRH).toFixed(1)}px,${p.z.toFixed(1)}px) rotateZ(${p.rz.toFixed(2)}deg) rotateX(${p.rx.toFixed(2)}deg) rotateY(${p.ry.toFixed(2)}deg) scale3d(${sc.toFixed(4)},${sc.toFixed(4)},${sc.toFixed(4)})`;
-        if (tx !== b._lastTx) {
-          b._lastTx = tx;
-          b.el.style.transform = tx;
-        }
-
-        const clampedOpen = p.open <= 0.0015 ? 0 : (p.open >= 1 ? 1 : Math.round(p.open * 1000) * 0.001);
-        const needInterior = idx === focusIdx || clampedOpen > 0;
-        if (needInterior !== b._hasInterior) {
-          b._hasInterior = needInterior;
-          b.el.classList.toggle("has-interior", needInterior);
-        }
-
-        if (clampedOpen !== b._lastOpen) {
-          b._lastOpen = clampedOpen;
-          b.frontEl.style.transform = clampedOpen === 0
-            ? ""
-            : `translateZ(calc(var(--rd) / 2)) rotateY(${(-clampedOpen * 158).toFixed(2)}deg)`;
-        }
-
-        const isOpenNow = idx === focusIdx && clampedOpen > 0.45;
-        if (isOpenNow !== b._isOpen) {
-          b._isOpen = isOpenNow;
-          b.el.classList.toggle("is-open", isOpenNow);
-        }
-
-        const gx = p.ry * 1.6 - p.rx * 0.8;
-        if (Math.abs(gx - b._lastGx) > 0.65) {
-          b._lastGx = gx;
-          b.sheenEl.style.transform = `translate3d(${gx.toFixed(1)}%,0,0)`;
-        }
-
-        // Pre-blurred floor shadow (pure GPU transform + opacity, zero blur shader pass)
-        const lift = p.z > 0 ? p.z : 0;
-        const sxOff = 10 + lift * 0.22;
-        const syOff = 18 + lift * 0.30;
-        const shOp = clampedO * Math.max(0.12, 0.78 - lift * 0.0042);
-        const shOpStr = shOp.toFixed(2);
-        if (shOpStr !== b._lastShO) {
-          b._lastShO = shOpStr;
-          b.sh.style.opacity = shOpStr;
-        }
-
-        const shScale = Math.max(0.05, p.s) * (1 + lift * 0.0012);
-        const shTx = `translate3d(${(p.x - halfBWPad + sxOff).toFixed(1)}px,${(p.y - halfBHPad + syOff).toFixed(1)}px,0px) rotateZ(${p.rz.toFixed(2)}deg) scale(${shScale.toFixed(3)})`;
-        if (shTx !== b._lastShTx) {
-          b._lastShTx = shTx;
-          b.sh.style.transform = shTx;
-        }
-      }
-
-      rafId = requestAnimationFrame(tick);
-    }
-
-    function startLoop() {
-      if (rafId) return;
-      lastNow = 0;
-      rafId = requestAnimationFrame(tick);
-    }
-    function stopLoop() {
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
-    }
-    function syncRunning() {
-      if (isHomeActive && (isInViewport || isFullscreen) && isPageVisible) {
-        startLoop();
-        startMiniTimer();
-      } else {
-        stopLoop();
-        stopMiniTimer();
-      }
-    }
-
-    // Pause physics & mini-flip whenever scrolled off-screen or tab is backgrounded
-    if (typeof IntersectionObserver !== "undefined") {
-      const io = new IntersectionObserver((entries) => {
-        if (!entries || !entries.length) return;
-        isInViewport = entries[0].isIntersecting;
-        if (isInViewport) roomRectDirty = true;
-        syncRunning();
-      }, { threshold: 0.01 });
-      io.observe(room);
-    }
-    document.addEventListener("visibilitychange", () => {
-      isPageVisible = !document.hidden;
-      syncRunning();
-    });
-    window.addEventListener("scroll", () => { roomRectDirty = true; }, { passive: true });
-
-    // ResizeObserver keeps stage geometry crisp on resize / viewport switch
-    if (typeof ResizeObserver !== "undefined") {
-      const ro = new ResizeObserver(() => measureStage());
-      ro.observe(room);
-    } else {
-      window.addEventListener("resize", measureStage);
-    }
-
-    // Initialize measurements, positions at center for intro burst, and loops
-    measureStage();
-    books.forEach(b => {
-      b.p.x = W * 0.5;
-      b.p.y = H * 0.52;
-    });
-    refreshProgress();
-    syncRunning();
-
-    return {
-      refreshProgress,
-      setFullscreen,
-      isFocus: () => focusIdx !== null,
-      isFullscreen: () => isFullscreen,
-      isOrbitLayout: () => layout === "orbit",
-      stepFocus,
-      closeFocus,
-      openFirstBook() {
-        const list = getActiveIndices();
-        if (list.length) openFocus(list[0]);
-      },
-      toggleBookOpen() {
-        if (focusIdx === null) return;
-        const cur = focusOpenManual !== null ? focusOpenManual : books[focusIdx].p.open > 0.45;
-        focusOpenManual = !cur;
-        renderFocusPanel();
-      },
-      spinOrbit(delta) {
-        if (focusIdx === null && layout === "orbit") phaseV += delta;
-      },
-      rotateOrbit(dPhase) {
-        if (focusIdx !== null || layout !== "orbit") return;
-        phase += dPhase * 0.72;
-        phaseV = phaseV * 0.58 + dPhase * 0.24;
-      },
-      onEnterHome() {
-        isHomeActive = true;
-        roomRectDirty = true;
-        measureStage();
-        refreshProgress();
-        syncRunning();
-      },
-      onLeaveHome() {
-        isHomeActive = false;
-        if (isFullscreen) setFullscreen(false);
-        if (focusIdx !== null) closeFocus();
-        searchDrop.classList.remove("open");
-        shelfDrop.classList.remove("open");
-        if (tooltipVisible) {
-          tooltipVisible = false;
-          tooltipEl.classList.remove("show");
-        }
-        syncRunning();
-      },
-      handleKeydown(e) {
-        if (e.key === "/") {
-          e.preventDefault();
-          searchInput.focus();
-          searchInput.select();
-          return true;
-        }
-        if (e.key === "Escape") {
-          if (focusIdx !== null) { e.preventDefault(); closeFocus(); return true; }
-          if (isFullscreen) { e.preventDefault(); setFullscreen(false); return true; }
-          if (shelfDrop.classList.contains("open")) { shelfDrop.classList.remove("open"); return true; }
-          return false;
-        }
-        if (focusIdx !== null) {
-          if (e.key === "ArrowLeft") { e.preventDefault(); stepFocus(-1); return true; }
-          if (e.key === "ArrowRight") { e.preventDefault(); stepFocus(1); return true; }
-        }
-        return false;
-      },
-    };
+    return examItemsCache;
   }
 
+  function initExamsGridEvents() {
+    if (examGridReady) return;
+    examGridReady = true;
+
+    const pills = $("examsFilterPills");
+    if (pills) {
+      pills.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-efilter]");
+        if (!btn) return;
+        examFilterMode = btn.dataset.efilter || "all";
+        pills.querySelectorAll("button[data-efilter]").forEach(b => {
+          b.classList.toggle("active", b.dataset.efilter === examFilterMode);
+        });
+        renderExamsGrid();
+      });
+    }
+
+    const searchInput = $("examSearchInput");
+    if (searchInput) {
+      searchInput.addEventListener("input", () => {
+        examSearchText = searchInput.value;
+        renderExamsGrid();
+      });
+    }
+
+    const grid = $("examsGrid");
+    if (grid) {
+      grid.addEventListener("click", (e) => {
+        const examBtn = e.target.closest("button[data-exam]");
+        if (examBtn) {
+          const slug = examBtn.dataset.exam;
+          const mode = examBtn.dataset.mode;
+          const ex = DATA.exams.find(it => it.slug === slug);
+          if (!ex) return;
+          const qs = DATA.exam_questions.filter(q => q.exam_slug === slug);
+          startSession({
+            title: ex.title,
+            code: ex.code || ex.slug,
+            mode,
+            examSlug: slug,
+            questions: qs,
+            durationMin: mode === "exam" ? 60 : 0,
+          });
+          return;
+        }
+        const fcBtn = e.target.closest("button[data-exam-fc]");
+        if (fcBtn) {
+          openFlashcardDeck("exam:" + fcBtn.dataset.examFc, { switchView: true });
+        }
+      });
+    }
+  }
+
+  function renderExamsGrid() {
+    initExamsGridEvents();
+    const grid = $("examsGrid");
+    if (!grid) return;
+
+    const items = getExamItems();
+    const qNorm = stripAccents(examSearchText.trim());
+    let doneExams = 0;
+    const filtered = [];
+
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (progress.examBest[it.ex.slug]) doneExams += 1;
+
+      if (examFilterMode === "FE" && it.isRE) continue;
+      if (examFilterMode === "RE" && !it.isRE) continue;
+      if ((examFilterMode === "2026" || examFilterMode === "2025" || examFilterMode === "2024") && it.year !== examFilterMode) continue;
+      if (qNorm && !it.searchHay.includes(qNorm)) continue;
+      filtered.push(it);
+    }
+
+    const badge = $("examsCountBadge");
+    if (badge) {
+      if (filtered.length !== items.length) {
+        badge.textContent = `${filtered.length}/${items.length} đề`;
+      } else {
+        badge.textContent = doneExams > 0 ? `Đã thi ${doneExams}/${items.length}` : `${items.length} đề · ${DATA.meta.total_exam_questions} câu`;
+      }
+    }
+
+    if (!filtered.length) {
+      grid.innerHTML = `<div class="exams-empty">Không tìm thấy đề thi nào phù hợp.</div>`;
+      return;
+    }
+
+    grid.innerHTML = filtered.map(it => {
+      const { ex, qs, isRE, termShort, typeLabel, hotCnt } = it;
+      const best = progress.examBest[ex.slug];
+      const done = qs.filter(q => progress.mastered[q.cid]).length;
+      const pct = qs.length ? Math.round((done / qs.length) * 100) : 0;
+      const rightTag = best
+        ? `<span class="exam-score-tag ${best.pct < 50 ? "fail" : ""}">${(best.pct / 10).toFixed(1)}đ (${best.score}/${best.total})</span>`
+        : (ex.date ? `<span class="exam-date">${escHtml(ex.date)}</span>` : "");
+
+      return `
+        <div class="exam-card">
+          <div>
+            <div class="exam-top">
+              <span class="exam-term ${isRE ? "re" : ""}">${escHtml(termShort)} · ${escHtml(typeLabel)}</span>
+              ${rightTag}
+            </div>
+            <div class="exam-title">${escHtml(ex.title)}</div>
+            <div class="exam-meta">${qs.length} câu · ${hotCnt} hay ra thi</div>
+            <div class="exam-progress-wrap">
+              <div class="topic-bar-row">
+                <span>Đã thuộc: ${done}/${qs.length}</span>
+                <span>${pct}%</span>
+              </div>
+              <div class="mini-progress"><span style="width:${pct}%"></span></div>
+            </div>
+          </div>
+          <div class="exam-actions">
+            <button type="button" class="btn btn-secondary btn-sm" data-exam="${escHtml(ex.slug)}" data-mode="practice">${uiIcon("book")}<span>Ôn tập</span></button>
+            <button type="button" class="btn btn-primary btn-sm" data-exam="${escHtml(ex.slug)}" data-mode="exam">${uiIcon("exam")}<span>Thi 60'</span></button>
+            <button type="button" class="btn btn-outline btn-sm" data-exam-fc="${escHtml(ex.slug)}" title="Flashcard">${uiIcon("flashcard")}</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
   function renderHome() {
     renderResumeStrip();
     const totalUnique = DATA.unique_questions.length;
@@ -2949,8 +1438,7 @@
     $("bookmarksCountText").textContent = `${bookmarksCnt} câu`;
     $("multiCountText").textContent = `${multiCnt} câu`;
 
-    if (!examFolio) examFolio = createExamFolioRoom();
-    if (examFolio) examFolio.refreshProgress();
+    renderExamsGrid();
 
     const topicGroups = {};
     DATA.meta.topics.forEach(t => { topicGroups[t] = []; });
@@ -5058,10 +3546,6 @@
     const key = e.key.toLowerCase();
     const mapNum = { "1": "A", "2": "B", "3": "C", "4": "D", "a": "A", "b": "B", "c": "C", "d": "D" };
 
-    if (view === "home" && examFolio) {
-      if (examFolio.handleKeydown(e)) return;
-    }
-
     if (view === "quiz" && session && !session.finished) {
       if (mapNum[key]) {
         const q = session.questions[session.index];
@@ -5267,7 +3751,6 @@
     if ($("cmdPaletteModal") && $("cmdPaletteModal").style.display === "flex") return $("cmdPaletteModal");
     if (mobileDrawerOpen) return $("mobileDrawer");
     const v = activeViewName();
-    if (v === "home" && examFolio && examFolio.isFocus()) return $("examFolioRoom");
     return views[v] || document.body;
   }
 
@@ -5281,7 +3764,6 @@
       "input[type='search']:not([disabled])",
       "a[href]",
       ".eos-chk-item:not(.disabled)",
-      ".fr-book:not(.is-inactive)",
     ].join(",");
 
     const raw = Array.from(scope.querySelectorAll(selector));
@@ -5292,10 +3774,6 @@
       if (activeViewName() === "flashcard" && scope === views.flashcard && fc) {
         if (fc.flipped && el.closest(".fc-front")) return false;
         if (!fc.flipped && el.closest(".fc-back")) return false;
-      }
-      // In 3D Folio Focus mode, skip the other non-focused 3D books
-      if (scope === $("examFolioRoom") && examFolio && examFolio.isFocus() && el.classList.contains("fr-book")) {
-        return false;
       }
       return isElementVisibleForGp(el);
     });
@@ -5463,7 +3941,6 @@
     else if ($("finishModal").style.display === "flex") modeKey = "finish";
     else if ($("fcResumeModal").style.display === "flex") modeKey = "fcresume";
     else if (cmdState.open) modeKey = "cmd";
-    else if (v === "home" && examFolio && examFolio.isFocus()) modeKey = "bookfocus";
     else if (v === "learn" && learn && learn.checked) modeKey = "learn_checked";
     else if (v === "flashcard" && fcFocusMode) modeKey = "fc_focus";
 
@@ -5480,8 +3957,6 @@
       html = hint(xbIcon("dpad"), "Chọn") + hint(xbIcon("a"), "Xác nhận") + hint(xbIcon("b"), "Hủy");
     } else if (modeKey === "cmd") {
       html = hint(xbIcon("dpad-ud"), "Chọn câu") + hint(xbIcon("y"), "Dịch VI") + hint(xbIcon("x"), "Ảnh") + hint(xbIcon("b"), "Đóng");
-    } else if (modeKey === "bookfocus") {
-      html = hint(xbIcon("lb", "xb-w") + xbIcon("rb", "xb-w"), "Đổi đề") + hint(xbIcon("x"), "Mở bìa") + hint(xbIcon("a"), "Chọn") + hint(xbIcon("b"), "Đóng");
     } else if (modeKey === "flashcard" || modeKey === "fc_focus") {
       html =
         hint(xbIcon("a"), "Lật") +
@@ -5693,16 +4168,6 @@
 
     const v = activeViewName();
 
-    // 7. Home 3D Book-Orbit Focus View
-    if (v === "home" && examFolio && examFolio.isFocus()) {
-      if (btnIdx === 1 || btnIdx === 10) { examFolio.closeFocus(); clearGpFocus(); gpRumble("tick"); updateGpHud(true); return; }
-      if (btnIdx === 4 || btnIdx === 6) { examFolio.stepFocus(-1); clearGpFocus(); gpRumble("tick"); return; }
-      if (btnIdx === 5 || btnIdx === 7) { examFolio.stepFocus(1); clearGpFocus(); gpRumble("tick"); return; }
-      if (btnIdx === 2) { examFolio.toggleBookOpen(); gpRumble("tick"); return; }
-      if (btnIdx === 0) { if (!activateGpFocusEl() && $("frBtnPractice")) $("frBtnPractice").click(); return; }
-      return;
-    }
-
     // Global LT (6) / RT (7): Switch 5 Main Views (with Liquid Glass slide!)
     if (btnIdx === 6) { switchMainTabByDelta(-1); return; }
     if (btnIdx === 7) { switchMainTabByDelta(1); return; }
@@ -5829,22 +4294,15 @@
 
     // 11. HOME / BANK / RESULT / HISTORY
     if (btnIdx === 8) { $("btnTheme").click(); gpRumble("tick"); return; }
-    if (btnIdx === 11 && v === "home" && examFolio && isExamFolioVisibleOnScreen()) {
-      examFolio.setFullscreen(!examFolio.isFullscreen());
-      gpRumble("tick");
-      return;
-    }
     if (btnIdx === 10) {
-      if (v === "home" && examFolio && examFolio.isFullscreen()) { examFolio.setFullscreen(false); gpRumble("tick"); return; }
       if (v !== "home") { showView("home"); clearGpFocus(); gpRumble("tick"); }
       return;
     }
     if (btnIdx === 1) {
-      // B: Bookmark focused card in Study Bank, else exit fullscreen / back to Home
+      // B: Bookmark focused card in Study Bank, else back to Home
       const card = gpFocusEl && gpFocusEl.isConnected ? gpFocusEl.closest(".bank-card") : null;
       const bmBtn = card ? card.querySelector("button[data-bm]") : null;
       if (bmBtn) { bmBtn.click(); gpRumble("tick"); showToast("Đã cập nhật lưu câu hỏi"); return; }
-      if (v === "home" && examFolio && examFolio.isFullscreen()) { examFolio.setFullscreen(false); gpRumble("tick"); return; }
       if (v !== "home") { showView("home"); clearGpFocus(); gpRumble("tick"); }
       return;
     }
@@ -5859,11 +4317,10 @@
       return;
     }
     if (btnIdx === 2) {
-      // X: Open image of focused card in Bank/Result, or open first 3D exam book on Home
+      // X: Open image of focused card in Bank/Result
       const card = gpFocusEl && gpFocusEl.isConnected ? gpFocusEl.closest(".bank-card, .review-item") : null;
       const imgBtn = card ? card.querySelector("button[data-img]") : null;
       if (imgBtn) { imgBtn.click(); gpRumble("tick"); updateGpHud(true); return; }
-      if (v === "home" && examFolio) { examFolio.openFirstBook(); gpRumble("tick"); updateGpHud(true); return; }
       return;
     }
     if (btnIdx === 4 || btnIdx === 5) {
@@ -5882,34 +4339,10 @@
         }
         return;
       }
-      if (v === "home" && examFolio) {
-        examFolio.spinOrbit(btnIdx === 5 ? -0.022 : 0.022);
-        gpRumble("tick");
-        return;
-      }
     }
     if (btnIdx === 0) {
       if (!activateGpFocusEl()) moveSpatialFocus("down");
     }
-  }
-
-  function isExamFolioVisibleOnScreen() {
-    if (activeViewName() !== "home" || !examFolio || examFolio.isFocus() || !examFolio.isOrbitLayout()) return false;
-    if (
-      $("gamepadHelpModal").style.display === "flex" ||
-      $("imageModal").style.display === "flex" ||
-      $("finishModal").style.display === "flex" ||
-      $("fcResumeModal").style.display === "flex" ||
-      cmdState.open ||
-      mobileDrawerOpen
-    ) return false;
-    if (examFolio.isFullscreen()) return true;
-    const room = $("examFolioRoom");
-    if (!room) return false;
-    const r = room.getBoundingClientRect();
-    if (r.height <= 0) return false;
-    const visH = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
-    return visH >= Math.min(280, r.height * 0.45);
   }
 
   function handleGamepadRightStick(rx, ry) {
@@ -5936,45 +4369,6 @@
         if (scroller) scroller.scrollTop += (ry - Math.sign(ry) * 0.22) * 20;
       }
       return;
-    }
-
-    // 3D Book-Orbit Circular Rotation when #examFolioRoom is visible on screen
-    if (isExamFolioVisibleOnScreen()) {
-      const angle = Math.atan2(ry, rx);
-      let dAngle = 0;
-      if (gpRightStickState.prevAngle !== null) {
-        dAngle = angle - gpRightStickState.prevAngle;
-        if (dAngle > Math.PI) dAngle -= Math.PI * 2;
-        if (dAngle < -Math.PI) dAngle += Math.PI * 2;
-      }
-      gpRightStickState.prevAngle = angle;
-
-      if (examFolio.isFullscreen()) {
-        gpRightStickState.mode = "orbit";
-      } else if (gpRightStickState.mode === null) {
-        if ((Math.abs(dAngle) > 0.03 && mag > 0.38) || (absX > absY * 1.1 && absX > 0.28)) {
-          gpRightStickState.mode = "orbit";
-        } else if (absY > 0.58 && absX < 0.24) {
-          gpRightStickState.mode = "scroll";
-        } else {
-          // Wait 1-2 frames as user initiates stick movement so rotating through top/bottom doesn't jerk the page
-          return;
-        }
-      }
-
-      if (gpRightStickState.mode === "orbit") {
-        if (Math.abs(dAngle) > 0.006 && mag > 0.34) {
-          // True 360° circular crank rotation — matches exact clockwise / counter-clockwise twist of Right Stick!
-          examFolio.rotateOrbit(dAngle * 0.85);
-        } else if (absX > 0.32) {
-          // Continuous spin when holding Right Stick left or right
-          examFolio.spinOrbit(rx * 0.0042);
-        }
-        return;
-      }
-    } else {
-      gpRightStickState.prevAngle = null;
-      gpRightStickState.mode = "scroll";
     }
 
     // Standard smooth 60fps vertical scrolling
