@@ -43,7 +43,7 @@
   <link rel="apple-touch-icon-precomposed" sizes="180x180" href="icons/apple-touch-icon.png?v=3" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=3" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3" />
-  <link rel="stylesheet" href="styles.css?v=23" />
+  <link rel="stylesheet" href="styles.css?v=24" />
 </head>
 <body>
   <!-- ==================== GLOBAL LIQUID GLASS TOPBAR ==================== -->
@@ -72,6 +72,7 @@
         <button class="nav-tab active" data-view="home">Trang chủ</button>
         <button class="nav-tab" data-view="learn">Learn</button>
         <button class="nav-tab" data-view="flashcard">Flashcard</button>
+        <button class="nav-tab" data-view="confusing">Dễ nhầm</button>
         <button class="nav-tab" data-view="bank">Tra cứu</button>
         <button class="nav-tab" data-view="history">Lịch sử</button>
       </nav>
@@ -117,6 +118,7 @@
           <button class="drawer-nav-item active" data-view="home"><img class="ui-ic" src="icons/ui/home.png?v=2" alt="" /><span>Trang chủ</span></button>
           <button class="drawer-nav-item" data-view="learn"><img class="ui-ic" src="icons/ui/learn.png?v=2" alt="" /><span>Learn</span></button>
           <button class="drawer-nav-item" data-view="flashcard"><img class="ui-ic" src="icons/ui/flashcard.png?v=2" alt="" /><span>Flashcard</span></button>
+          <button class="drawer-nav-item" data-view="confusing"><svg class="ui-svg-ic drawer-svg-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg><span>Dễ nhầm (23 cặp)</span></button>
           <button class="drawer-nav-item" data-view="bank"><img class="ui-ic" src="icons/ui/book.png?v=2" alt="" /><span>Tra cứu (404)</span></button>
           <button class="drawer-nav-item" data-view="history"><img class="ui-ic" src="icons/ui/history.png?v=2" alt="" /><span>Lịch sử</span></button>
         </nav>
@@ -197,6 +199,19 @@
             <div>
               <div class="quick-pill-title">Nhiều đáp án</div>
               <div class="quick-pill-sub" id="multiCountText">62 câu</div>
+            </div>
+          </div>
+          <span class="quick-arrow">→</span>
+        </button>
+
+        <button class="quick-pill-btn quick-pill-warn" id="btnConfusing">
+          <div class="quick-pill-left">
+            <div class="quick-icon-wrap quick-icon-warn">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+            </div>
+            <div>
+              <div class="quick-pill-title">Câu dễ nhầm</div>
+              <div class="quick-pill-sub" id="confusingCountText">23 nhóm · 74 câu</div>
             </div>
           </div>
           <span class="quick-arrow">→</span>
@@ -350,6 +365,7 @@
               <div class="explanation-box" id="explanationBox" style="display:none;">
                 <div class="exp-header" id="expHeader"></div>
                 <div class="exp-body" id="expBody"></div>
+                <div class="conf-callout" id="quizConfusingCallout" style="display:none;"></div>
                 <div class="exp-appearances" id="expAppearances"></div>
               </div>
             </div>
@@ -459,6 +475,7 @@
                     <div class="fc-answer-texts" id="fcAnswerTexts"></div>
                   </div>
                   <div class="exp-body" id="fcExplanation"></div>
+                  <div class="conf-callout" id="fcConfusingCallout" style="display:none;"></div>
                   <div class="exp-appearances" id="fcAppearBack" style="margin-top:0;"></div>
                 </div>
               </div>
@@ -551,6 +568,7 @@
           <div class="explanation-box" id="learnExpBox" style="display:none;">
             <div class="exp-header" id="learnExpHeader"></div>
             <div class="exp-body" id="learnExpBody"></div>
+            <div class="conf-callout" id="learnConfusingCallout" style="display:none;"></div>
             <div class="exp-appearances" id="learnExpAppear"></div>
             <div style="margin-top:0.85rem; display:flex; justify-content:flex-end;">
               <button class="btn btn-primary" id="btnLearnContinue">Tiếp tục →</button>
@@ -582,6 +600,41 @@
       <div class="review-list" id="reviewList"></div>
     </section>
 
+    <!-- ==================== VIEW: CONFUSING PAIRS ==================== -->
+    <section id="view-confusing" class="view">
+      <div class="section-header conf-page-header">
+        <h2>
+          <svg class="ui-svg-ic conf-head-ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+          <span>Câu dễ nhầm</span>
+          <span class="section-sub-badge" id="confCountBadge">23 nhóm · 74 câu</span>
+        </h2>
+        <div class="conf-top-actions">
+          <button class="btn btn-primary btn-sm" id="btnConfQuiz"><img class="ui-ic ui-ic-sm" src="icons/ui/exam.png?v=2" alt="" /><span>Luyện phản xạ</span></button>
+          <button class="btn btn-secondary btn-sm" id="btnConfLearn"><img class="ui-ic ui-ic-sm" src="icons/ui/learn.png?v=2" alt="" /><span>Learn</span></button>
+          <button class="btn btn-outline btn-sm" id="btnConfFc"><img class="ui-ic ui-ic-sm" src="icons/ui/flashcard.png?v=2" alt="" /><span>Flashcard</span></button>
+        </div>
+      </div>
+
+      <div class="conf-toolbar">
+        <div class="filter-pills conf-tier-pills" id="confTierPills" role="group" aria-label="Lọc mức độ dễ nhầm">
+          <button type="button" class="pill active" data-ctier="all">Tất cả (23)</button>
+          <button type="button" class="pill" data-ctier="1">Mức 1: Khác vài chữ (16)</button>
+          <button type="button" class="pill" data-ctier="2">Mức 2: Cùng khung &amp; bẫy (7)</button>
+          <button type="button" class="pill" data-ctier="unmastered">Chưa thuộc</button>
+        </div>
+        <div class="conf-toolbar-right">
+          <input type="search" id="confSearchInput" class="search-input conf-search-input" placeholder="Tìm cặp (85%, bias, phase...)" autocomplete="off" />
+          <label class="toggle-chip">
+            <input type="checkbox" id="confHideAnswers" />
+            <span>Ẩn đáp án</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="conf-summary-bar" id="confSummaryBar"></div>
+      <div class="conf-groups-list" id="confGroupsList"></div>
+    </section>
+
     <!-- ==================== VIEW: STUDY BANK ==================== -->
     <section id="view-bank" class="view">
       <div class="section-header">
@@ -611,6 +664,8 @@
               <option value="1">Chọn 1 đáp án</option>
               <option value="multi">Nhiều đáp án (2–3)</option>
               <option value="hot">Hay ra thi (≥3 đề)</option>
+              <option value="confusing">Câu dễ nhầm (74 câu)</option>
+              <option value="confusing1">Dễ nhầm · Mức 1 (36 câu)</option>
               <option value="mastered">Đã nhớ</option>
               <option value="mistakes">Câu làm sai</option>
               <option value="bookmarks">Đã lưu</option>
@@ -708,6 +763,21 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: CONFUSING PAIR COMPARE ==================== -->
+  <div class="modal-backdrop" id="confusingModal" style="display:none;">
+    <div class="modal-content conf-modal">
+      <div class="modal-header">
+        <div id="confModalTitle" class="conf-modal-title">So sánh cặp dễ nhầm</div>
+        <button class="icon-btn" id="btnCloseConfModal" title="Đóng (Esc)">✕</button>
+      </div>
+      <div class="modal-body conf-modal-body" id="confModalBody"></div>
+      <div class="modal-footer conf-modal-foot">
+        <button class="btn btn-secondary btn-sm" id="btnConfModalDrill">Luyện nhóm này</button>
+        <button class="btn btn-primary btn-sm" id="btnConfModalOpenView">Mở mục Dễ nhầm →</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL: IMAGE LIGHTBOX ==================== -->
   <div class="modal-backdrop" id="imageModal" style="display:none;">
     <div class="modal-content">
@@ -776,7 +846,7 @@
               <circle class="gp-dot" cx="379" cy="84" r="5" />
               <image href="icons/xbox/lt.svg" x="14" y="51" width="26" height="24" />
               <text class="gp-lbl-t" x="46" y="62">LT · Tab trái</text>
-              <text class="gp-lbl-s" x="46" y="77">Đổi 5 mục chính</text>
+              <text class="gp-lbl-s" x="46" y="77">Đổi 6 mục chính</text>
             </g>
 
             <g class="gp-pin" data-gp-pin="4">
@@ -810,7 +880,7 @@
               <circle class="gp-dot" cx="581" cy="84" r="5" />
               <image href="icons/xbox/rt.svg" x="752" y="51" width="26" height="24" />
               <text class="gp-lbl-t" x="784" y="62">RT · Tab phải</text>
-              <text class="gp-lbl-s" x="784" y="77">Đổi 5 mục chính</text>
+              <text class="gp-lbl-s" x="784" y="77">Đổi 6 mục chính</text>
             </g>
 
             <g class="gp-pin" data-gp-pin="5">
@@ -880,7 +950,7 @@
           <div class="gp-help-card">
             <div class="gp-help-card-title">Learn, EOS &amp; Điều hướng</div>
             <ul class="gp-map-list">
-              <li><img class="xb-ic" src="icons/xbox/lt.svg" alt="LT" /><img class="xb-ic" src="icons/xbox/rt.svg" alt="RT" /><span>Chuyển 5 tab chính</span></li>
+              <li><img class="xb-ic" src="icons/xbox/lt.svg" alt="LT" /><img class="xb-ic" src="icons/xbox/rt.svg" alt="RT" /><span>Chuyển 6 tab chính</span></li>
               <li><img class="xb-ic" src="icons/xbox/dpad-ud.svg" alt="▲▼" /><img class="xb-ic" src="icons/xbox/ls.svg" alt="L" /><span>Chọn đáp án A–D / Di chuyển</span></li>
               <li><img class="xb-ic" src="icons/xbox/a.svg" alt="A" /><span>Chọn · Tiếp tục</span><img class="xb-ic" src="icons/xbox/b.svg" alt="B" /><span>Lưu câu / Đóng</span></li>
               <li><img class="xb-ic xb-w" src="icons/xbox/lb.svg" alt="LB" /><img class="xb-ic xb-w" src="icons/xbox/rb.svg" alt="RB" /><span>Câu trước / Tiếp · Trang</span><img class="xb-ic" src="icons/xbox/r3.svg" alt="R3" /><span>Kiểm tra / Nộp</span></li>
@@ -935,6 +1005,7 @@
   <div class="copy-toast" id="copyToast" role="status" aria-live="polite"></div>
 
   <script src="quiz_data.js"></script>
-  <script src="app.js?v=17"></script>
+  <script src="confusing_data.js?v=1"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>

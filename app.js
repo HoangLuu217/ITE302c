@@ -14,6 +14,7 @@
   const VI_CACHE_KEY = "ite302c_vi_cache_v1";
   const VI_AUTO_KEY = "ite302c_vi_auto_v1";
 
+  const CONFUSING_SVG = `<svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>`;
   const TRANSLATE_SVG = `<svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>`;
   const EXPAND_SVG = `<svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
   const COLLAPSE_SVG = `<svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
@@ -34,6 +35,46 @@
   DATA.unique_questions.forEach(q => allById.set(q.id, q));
   DATA.exam_questions.forEach(q => allById.set(q.id, q));
 
+  // Curated confusing question pairs / clusters (from confusing_data.js)
+  const CONFUSING_RAW = window.ITE302C_CONFUSING || { tiers: {}, groups: [] };
+  const CONFUSING_GROUPS = (CONFUSING_RAW.groups || [])
+    .map(g => ({
+      ...g,
+      items: (g.items || []).filter(it => uniqueMap.has(it.cid)),
+    }))
+    .filter(g => g.items.length >= 2);
+  const confusingGroupMap = new Map(CONFUSING_GROUPS.map(g => [g.id, g]));
+  const confusingByCid = new Map();
+  const confusingCidSet = new Set();
+  const confusingTier1CidSet = new Set();
+  const confusingTier2CidSet = new Set();
+  CONFUSING_GROUPS.forEach(g => {
+    g.items.forEach(it => {
+      confusingByCid.set(it.cid, { group: g, item: it });
+      confusingCidSet.add(it.cid);
+      if (g.tier === 1) confusingTier1CidSet.add(it.cid);
+      else confusingTier2CidSet.add(it.cid);
+    });
+  });
+
+  function getConfusingQuestions(tier = "all") {
+    const out = [];
+    const seen = new Set();
+    CONFUSING_GROUPS.forEach(g => {
+      if (tier === "1" && g.tier !== 1) return;
+      if (tier === "2" && g.tier !== 2) return;
+      g.items.forEach(it => {
+        if (seen.has(it.cid)) return;
+        const q = uniqueMap.get(it.cid);
+        if (!q) return;
+        if (tier === "unmastered" && progress.mastered[q.cid]) return;
+        seen.add(it.cid);
+        out.push(q);
+      });
+    });
+    return out;
+  }
+
   const $ = (id) => document.getElementById(id);
 
   const views = {
@@ -41,6 +82,7 @@
     quiz: $("view-quiz"),
     flashcard: $("view-flashcard"),
     learn: $("view-learn"),
+    confusing: $("view-confusing"),
     result: $("view-result"),
     bank: $("view-bank"),
     history: $("view-history"),
@@ -249,6 +291,7 @@
   let learn = null;       // Smart Learn adaptive session
   let fcFrontMode = "image"; // Default "image" (Ảnh gốc), or "text" (Chữ để copy)
   let bankState = { page: 1, perPage: 25, revealed: {}, search: "", topic: "all", choose: "all", hideAnswers: false };
+  let confState = { tier: "all", search: "", hideAnswers: false, revealed: {}, expandedOpts: {}, modalGroupId: null, modalFocusCid: null };
   let cmdState = { open: false, unlockedInExam: false, results: [], selectedIdx: 0 };
   let isApplyingRoute = false;
   let mobileDrawerOpen = false;
@@ -609,6 +652,13 @@
       const qs = p.toString();
       return `learn${qs ? "?" + qs : ""}`;
     }
+    if (v === "confusing") {
+      const p = new URLSearchParams();
+      if (confState.tier && confState.tier !== "all") p.set("tier", confState.tier);
+      if (confState.search.trim()) p.set("q", confState.search.trim());
+      const qs = p.toString();
+      return `confusing${qs ? "?" + qs : ""}`;
+    }
     if (v === "bank") {
       const p = new URLSearchParams();
       if (bankState.page > 1) p.set("p", String(bankState.page));
@@ -689,6 +739,40 @@
     if (!escaped.length) return html;
     const re = new RegExp(`(${escaped.join("|")})`, "gi");
     return html.replace(re, "<mark>$1</mark>");
+  }
+
+  function highlightPhrases(raw, phrases, cls = "diff-hl") {
+    const text = String(raw ?? "");
+    if (!phrases || !phrases.length) return escHtml(text);
+    const lower = text.toLowerCase();
+    const spans = [];
+    phrases.filter(Boolean).forEach(p => {
+      const needle = String(p).toLowerCase();
+      if (!needle) return;
+      let pos = 0;
+      while (true) {
+        const idx = lower.indexOf(needle, pos);
+        if (idx === -1) break;
+        spans.push([idx, idx + needle.length]);
+        pos = idx + needle.length;
+      }
+    });
+    if (!spans.length) return escHtml(text);
+    spans.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+    const merged = [];
+    for (const s of spans) {
+      if (!merged.length || s[0] > merged[merged.length - 1][1]) merged.push([s[0], s[1]]);
+      else if (s[1] > merged[merged.length - 1][1]) merged[merged.length - 1][1] = s[1];
+    }
+    let out = "";
+    let cursor = 0;
+    for (const [start, end] of merged) {
+      if (start > cursor) out += escHtml(text.slice(cursor, start));
+      out += `<mark class="${cls}">${escHtml(text.slice(start, end))}</mark>`;
+      cursor = end;
+    }
+    if (cursor < text.length) out += escHtml(text.slice(cursor));
+    return out;
   }
 
   function shuffleArray(arr) {
@@ -957,6 +1041,7 @@
     syncNavSliders({ instant: false });
 
     if (name === "home") renderHome();
+    if (name === "confusing") renderConfusing({ skipSync: true });
     if (name === "bank") renderBank();
     if (name === "history") renderHistory();
     if (name === "flashcard") {
@@ -1109,6 +1194,9 @@
   function getQuestionsBySourceKey(key) {
     if (key === "all") return DATA.unique_questions.slice();
     if (key === "hot") return DATA.unique_questions.filter(q => q.appearances >= 3).sort((a, b) => b.appearances - a.appearances);
+    if (key === "confusing") return getConfusingQuestions("all");
+    if (key === "confusing:1") return getConfusingQuestions("1");
+    if (key === "confusing:2") return getConfusingQuestions("2");
     if (key === "mistakes") return DATA.unique_questions.filter(q => progress.mistakes[q.cid]);
     if (key === "bookmarks") return DATA.unique_questions.filter(q => progress.bookmarks[q.cid]);
     if (key === "multi") return DATA.unique_questions.filter(q => q.choose > 1);
@@ -1134,6 +1222,9 @@
         <option value="unmastered">Câu chưa thuộc</option>
         <option value="mastered">Câu đã nhớ</option>
         <option value="hot">Câu hay ra thi ≥ 3 đề (${hotCnt} câu)</option>
+        <option value="confusing">Câu dễ nhầm — Tất cả (${confusingCidSet.size} câu)</option>
+        <option value="confusing:1">Dễ nhầm · Mức 1: Khác vài chữ (${confusingTier1CidSet.size} câu)</option>
+        <option value="confusing:2">Dễ nhầm · Mức 2: Cùng khung &amp; bẫy (${confusingTier2CidSet.size} câu)</option>
         <option value="mistakes">Câu từng làm sai</option>
         <option value="bookmarks">Câu đã lưu</option>
         <option value="multi">Câu chọn nhiều đáp án (${multiCnt} câu)</option>
@@ -1437,6 +1528,9 @@
     $("mistakesCountText").textContent = `${mistakesCnt} câu`;
     $("bookmarksCountText").textContent = `${bookmarksCnt} câu`;
     $("multiCountText").textContent = `${multiCnt} câu`;
+    if ($("confusingCountText")) {
+      $("confusingCountText").textContent = `${CONFUSING_GROUPS.length} nhóm · ${confusingCidSet.size} câu`;
+    }
 
     renderExamsGrid();
 
@@ -1776,6 +1870,7 @@
         ? `✓ Chính xác — Đáp án: ${q.answer.split("").join(", ")}`
         : `✗ Chưa đúng — Đáp án: ${q.answer.split("").join(", ")}`;
       $("expBody").innerHTML = formatExp(q.explanation);
+      renderConfusingCallout($("quizConfusingCallout"), q.cid);
       if (uInfo && uInfo.exams && uInfo.exams.length) {
         $("expAppearances").innerHTML = `<strong>Xuất hiện trong ${uInfo.appearances} đề:</strong> ${uInfo.exams.map(escHtml).join(" · ")}`;
       } else {
@@ -2309,6 +2404,7 @@
       return `<div>✓ <strong>${k}.</strong> ${escHtml(q.options[k])}${oVi ? `<span class="opt-vi">${escHtml(oVi)}</span>` : ""}</div>`;
     }).join("");
     $("fcExplanation").innerHTML = `<strong>Giải thích:</strong> ${formatExp(q.explanation)}`;
+    renderConfusingCallout($("fcConfusingCallout"), q.cid);
     $("fcAppearBack").innerHTML = uInfo && uInfo.exams
       ? `<strong>Đề có câu này:</strong> ${uInfo.exams.map(escHtml).join(" · ")}`
       : "";
@@ -2586,6 +2682,7 @@
         $("learnExpHeader").textContent = `✗ Sai — Đáp án: ${q.answer.split("").join(", ")}`;
       }
       $("learnExpBody").innerHTML = formatExp(q.explanation);
+      renderConfusingCallout($("learnConfusingCallout"), q.cid);
       const uInfo = uniqueMap.get(q.cid);
       $("learnExpAppear").innerHTML = uInfo && uInfo.exams
         ? `<strong>Xuất hiện trong ${uInfo.appearances} đề:</strong> ${uInfo.exams.map(escHtml).join(" · ")}`
@@ -2788,6 +2885,7 @@
           <span class="badge badge-primary">${escHtml(q.cid)}</span>
           <span class="badge badge-choose ${q.choose > 1 ? "multi" : ""}">Chọn ${q.choose} đáp án</span>
           <span class="badge badge-topic">${escHtml(TOPIC_VI[q.topic] || q.topic)}</span>
+          ${confusingBadgeHtml(q.cid)}
         </div>
         <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
           <button class="btn-tool ${cOpen ? "active" : ""}" id="btnCmdTranslate">${TRANSLATE_SVG}<span>${cLoading ? "Đang dịch..." : cOpen ? "Đã dịch VI" : "Dịch VI"}</span></button>
@@ -2832,6 +2930,388 @@
       renderCmdPreview(q, tokens);
     });
     $("btnCmdImg").addEventListener("click", () => openImageModal(q.image_rel, `${q.cid} · ${q.exams[0] || ""}`));
+    $("cmdPreviewPane").querySelectorAll("[data-open-conf]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        closeCmdPalette();
+        openConfusingModal(btn.dataset.openConf, btn.dataset.focusCid || null);
+      });
+    });
+  }
+
+  // ==================== CONFUSING PAIRS VIEW & COMPARE MODAL ====================
+  function confusingBadgeHtml(cid) {
+    const hit = confusingByCid.get(cid);
+    if (!hit) return "";
+    return `<button type="button" class="badge badge-warn badge-btn" data-open-conf="${escHtml(hit.group.id)}" data-focus-cid="${escHtml(cid)}" title="So sánh với câu dễ nhầm trong nhóm ${escHtml(hit.group.id)}">${CONFUSING_SVG}<span>Dễ nhầm · ${escHtml(hit.group.id)}</span></button>`;
+  }
+
+  function renderConfusingCallout(containerEl, cid) {
+    if (!containerEl) return;
+    const hit = confusingByCid.get(cid);
+    if (!hit) {
+      containerEl.style.display = "none";
+      containerEl.innerHTML = "";
+      return;
+    }
+    const { group } = hit;
+    const peers = group.items.filter(it => it.cid !== cid).map(it => it.cid);
+    const peerLabel = peers.length <= 3
+      ? peers.join(", ")
+      : `${peers.slice(0, 2).join(", ")} +${peers.length - 2} câu khác`;
+
+    containerEl.style.display = "flex";
+    containerEl.innerHTML = `
+      <div class="conf-callout-main">
+        <div class="conf-callout-head">
+          <span class="conf-callout-tag">${CONFUSING_SVG}<span>Dễ nhầm với ${escHtml(peerLabel)}</span></span>
+          <span class="conf-trap-pill">${escHtml(group.badge)}</span>
+        </div>
+        <div class="conf-callout-tip">${escHtml(group.tip)}</div>
+      </div>
+      <button type="button" class="btn btn-secondary btn-xs conf-callout-btn" data-open-conf="${escHtml(group.id)}" data-focus-cid="${escHtml(cid)}">So sánh cặp →</button>
+    `;
+    const openBtn = containerEl.querySelector("[data-open-conf]");
+    if (openBtn) {
+      openBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openConfusingModal(openBtn.dataset.openConf, openBtn.dataset.focusCid || null);
+      });
+    }
+  }
+
+  function renderConfItemCardHtml(group, it, { focusCid = null, hideAns = false, revealed = false, expanded = false, scopePrefix = "view" } = {}) {
+    const q = uniqueMap.get(it.cid);
+    if (!q) return "";
+    const isFocus = focusCid === q.cid;
+    const isMastered = !!progress.mastered[q.cid];
+    const isMistake = !!progress.mistakes[q.cid];
+    const isBm = !!progress.bookmarks[q.cid];
+    const showAns = !hideAns || revealed;
+    const ansSet = new Set(q.answer.split(""));
+    const optKeys = Object.keys(q.options).sort();
+
+    const cKey = viKeyOf(q);
+    const cOpen = viCardOpen.has(cKey);
+    const cVi = cOpen ? getCachedVi(q) : null;
+    const cLoading = cOpen && !cVi && viPending.has(cKey);
+
+    const statusBadge = isMastered
+      ? `<span class="conf-status-dot is-ok" title="Đã thuộc">✓</span>`
+      : isMistake
+        ? `<span class="conf-status-dot is-err" title="Từng làm sai">!</span>`
+        : "";
+
+    const viHtml = cOpen
+      ? cVi
+        ? `<div class="vi-q-box" style="margin:0.45rem 0 0;"><span class="vi-tag">VI</span>${escHtml(cVi.q)}</div>`
+        : viErrors.has(cKey)
+          ? `<div class="vi-q-box is-error" style="margin:0.45rem 0 0;">Lỗi API dịch. Bấm lại để thử.</div>`
+          : `<div class="vi-q-box is-loading" style="margin:0.45rem 0 0;">Đang dịch sang tiếng Việt...</div>`
+      : "";
+
+    const ansOnlyHtml = q.answer.split("").map(k => {
+      const oVi = cVi ? getOptVi(cVi, q.options[k]) : "";
+      return `
+        <div class="conf-ans-line">
+          <span class="conf-ans-key">${k}</span>
+          <span class="conf-ans-text">${highlightPhrases(q.options[k], it.ansWords, "ans-hl")}${oVi ? `<span class="opt-vi">${escHtml(oVi)}</span>` : ""}</span>
+        </div>
+      `;
+    }).join("");
+
+    const allOptsHtml = optKeys.map(k => {
+      const isRight = ansSet.has(k);
+      const oVi = cVi ? getOptVi(cVi, q.options[k]) : "";
+      const txt = isRight && showAns
+        ? highlightPhrases(q.options[k], it.ansWords, "ans-hl")
+        : escHtml(q.options[k]);
+      return `
+        <li class="conf-opt-row ${showAns && isRight ? "is-ans" : ""}">
+          <strong>${k}.</strong>
+          <span>${txt}${oVi ? `<span class="opt-vi">${escHtml(oVi)}</span>` : ""}</span>
+        </li>
+      `;
+    }).join("");
+
+    const cardKey = `${scopePrefix}:${group.id}:${q.cid}`;
+
+    return `
+      <article class="conf-item-card ${isFocus ? "is-focus" : ""}">
+        <div class="conf-item-head">
+          <div class="conf-item-badges">
+            <span class="conf-role-pill">${escHtml(it.role)}</span>
+            <span class="badge badge-primary">${escHtml(q.cid)}</span>
+            ${isFocus ? `<span class="conf-focus-pill">Đang xem</span>` : ""}
+            ${q.choose > 1 ? `<span class="badge badge-choose multi">Chọn ${q.choose}</span>` : ""}
+            ${q.appearances >= 2 ? `<span class="badge">${q.appearances} đề</span>` : ""}
+            ${statusBadge}
+          </div>
+          <div class="conf-item-tools">
+            <button type="button" class="btn-tool btn-tool-xs ${cOpen ? "active" : ""}" data-conf-tr="${escHtml(cKey)}" title="Dịch sang tiếng Việt">${TRANSLATE_SVG}<span>${cLoading ? "..." : "VI"}</span></button>
+            <button type="button" class="btn-tool btn-tool-xs ${isBm ? "active" : ""}" data-conf-bm="${escHtml(q.cid)}" title="${isBm ? "Bỏ lưu" : "Lưu câu"}">${uiIcon("bookmark")}</button>
+            <button type="button" class="btn-tool btn-tool-xs" data-conf-img="${escHtml(q.image_rel)}" data-conf-imgtitle="${escHtml(q.cid)} · ${escHtml(q.exams[0] || "")}" title="Xem ảnh gốc">${uiIcon("image")}</button>
+          </div>
+        </div>
+
+        <div class="conf-q-text">${highlightPhrases(q.question, it.diffWords, "diff-hl")}</div>
+        ${viHtml}
+
+        ${showAns ? `
+          <div class="conf-ans-box">
+            <div class="conf-ans-head">
+              <span>✓ Đáp án đúng (${q.answer.split("").join(", ")})</span>
+              <button type="button" class="conf-opts-toggle" data-conf-opts="${escHtml(cardKey)}">${expanded ? "Thu gọn 4 phương án ▲" : "Xem đủ 4 phương án ▼"}</button>
+            </div>
+            ${expanded ? `<ul class="conf-all-opts">${allOptsHtml}</ul>` : `<div class="conf-ans-lines">${ansOnlyHtml}</div>`}
+            ${it.note ? `<div class="conf-item-note">→ ${escHtml(it.note)}</div>` : ""}
+          </div>
+        ` : `
+          <div class="conf-hidden-ans">
+            <ul class="conf-all-opts">${allOptsHtml}</ul>
+            <button type="button" class="btn btn-secondary btn-xs conf-reveal-btn" data-conf-reveal="${escHtml(group.id)}">Hiện đáp án &amp; mẹo</button>
+          </div>
+        `}
+      </article>
+    `;
+  }
+
+  function bindConfCardInteractions(container, onRerender) {
+    if (!container) return;
+    container.querySelectorAll("[data-conf-tr]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const k = btn.dataset.confTr;
+        const target = uniqueMap.get(k);
+        if (!target) return;
+        if (viCardOpen.has(k) && !viErrors.has(k)) {
+          viCardOpen.delete(k);
+          onRerender();
+          return;
+        }
+        viCardOpen.add(k);
+        viErrors.delete(k);
+        if (!getCachedVi(target)) {
+          translateQuestionVi(target).finally(() => onRerender());
+        }
+        onRerender();
+      });
+    });
+    container.querySelectorAll("[data-conf-bm]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const cid = btn.dataset.confBm;
+        if (progress.bookmarks[cid]) delete progress.bookmarks[cid];
+        else progress.bookmarks[cid] = true;
+        saveProgress();
+        onRerender();
+      });
+    });
+    container.querySelectorAll("[data-conf-img]").forEach(btn => {
+      btn.addEventListener("click", () => openImageModal(btn.dataset.confImg, btn.dataset.confImgtitle));
+    });
+    container.querySelectorAll("[data-conf-opts]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.confOpts;
+        confState.expandedOpts[key] = !confState.expandedOpts[key];
+        onRerender();
+      });
+    });
+    container.querySelectorAll("[data-conf-reveal]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const gid = btn.dataset.confReveal;
+        confState.revealed[gid] = !confState.revealed[gid];
+        onRerender();
+      });
+    });
+  }
+
+  function getFilteredConfusingGroups() {
+    const kw = stripAccents((confState.search || "").trim());
+    return CONFUSING_GROUPS.filter(g => {
+      if (confState.tier === "1" && g.tier !== 1) return false;
+      if (confState.tier === "2" && g.tier !== 2) return false;
+      if (confState.tier === "unmastered") {
+        if (!g.items.some(it => !progress.mastered[it.cid])) return false;
+      }
+      if (kw) {
+        const parts = [g.id, g.title, g.badge, g.tip];
+        g.items.forEach(it => {
+          const q = uniqueMap.get(it.cid);
+          parts.push(it.cid, it.role, it.note || "");
+          if (q) parts.push(q.question, ...Object.values(q.options));
+        });
+        if (!stripAccents(parts.join(" ")).includes(kw)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderConfusing({ skipSync = false, scrollGroupId = null } = {}) {
+    const listEl = $("confGroupsList");
+    if (!listEl) return;
+
+    const searchEl = $("confSearchInput");
+    if (searchEl && searchEl.value !== confState.search) searchEl.value = confState.search;
+    const hideEl = $("confHideAnswers");
+    if (hideEl) hideEl.checked = !!confState.hideAnswers;
+
+    const pills = $("confTierPills");
+    if (pills) {
+      pills.querySelectorAll("button[data-ctier]").forEach(b => {
+        b.classList.toggle("active", b.dataset.ctier === confState.tier);
+      });
+    }
+
+    const totalQ = confusingCidSet.size;
+    const masteredQ = Array.from(confusingCidSet).filter(cid => progress.mastered[cid]).length;
+    const filtered = getFilteredConfusingGroups();
+    const filteredQIds = new Set();
+    filtered.forEach(g => g.items.forEach(it => filteredQIds.add(it.cid)));
+
+    if ($("confCountBadge")) {
+      $("confCountBadge").textContent = `${CONFUSING_GROUPS.length} nhóm · ${totalQ} câu · Đã thuộc ${masteredQ}/${totalQ}`;
+    }
+
+    if ($("confSummaryBar")) {
+      const tierDesc = confState.tier === "1"
+        ? (CONFUSING_RAW.tiers?.[1]?.desc || "")
+        : confState.tier === "2"
+          ? (CONFUSING_RAW.tiers?.[2]?.desc || "")
+          : confState.tier === "unmastered"
+            ? "Các nhóm vẫn còn ít nhất 1 câu chưa thuộc để bạn ưu tiên quét trước giờ thi."
+            : "Đặt các câu dễ nhầm cạnh nhau, tô nổi từ khóa khác nhau và chốt mẹo phân biệt nhanh.";
+      $("confSummaryBar").innerHTML = `
+        <span>Hiển thị <strong>${filtered.length}/${CONFUSING_GROUPS.length}</strong> nhóm (<strong>${filteredQIds.size}</strong> câu)</span>
+        <span class="conf-summary-desc">${escHtml(tierDesc)}</span>
+      `;
+    }
+
+    if (!filtered.length) {
+      listEl.innerHTML = `<div class="empty-state">Không tìm thấy nhóm câu dễ nhầm nào khớp với bộ lọc hiện tại.</div>`;
+      if (!skipSync) syncHash(false);
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(g => {
+      const gMastered = g.items.filter(it => progress.mastered[it.cid]).length;
+      const gTotal = g.items.length;
+      const isRevealed = !confState.hideAnswers || !!confState.revealed[g.id];
+      const gridCls = gTotal === 3 ? "conf-grid conf-grid-3" : "conf-grid";
+
+      const cardsHtml = g.items.map(it => {
+        const cardKey = `view:${g.id}:${it.cid}`;
+        return renderConfItemCardHtml(g, it, {
+          hideAns: confState.hideAnswers,
+          revealed: !!confState.revealed[g.id],
+          expanded: !!confState.expandedOpts[cardKey],
+          scopePrefix: "view",
+        });
+      }).join("");
+
+      return `
+        <section class="conf-group-card" id="conf-group-${escHtml(g.id)}" data-conf-group="${escHtml(g.id)}">
+          <div class="conf-group-head">
+            <div class="conf-group-title-wrap">
+              <div class="conf-group-tags">
+                <span class="conf-gid-pill">${escHtml(g.id)}</span>
+                <span class="conf-tier-tag tier-${g.tier}">Mức ${g.tier}</span>
+                <span class="conf-trap-pill">${escHtml(g.badge)}</span>
+                <span class="conf-mastery-pill ${gMastered === gTotal ? "done" : ""}">Đã thuộc ${gMastered}/${gTotal}</span>
+              </div>
+              <h3 class="conf-group-title">${escHtml(g.title)}</h3>
+            </div>
+            <div class="conf-group-actions">
+              ${confState.hideAnswers ? `<button type="button" class="btn btn-outline btn-xs" data-conf-reveal="${escHtml(g.id)}">${isRevealed ? "Ẩn đáp án" : "Hiện đáp án"}</button>` : ""}
+              <button type="button" class="btn btn-secondary btn-xs" data-conf-drill="${escHtml(g.id)}">${uiIcon("exam")}<span>Luyện nhóm (${gTotal})</span></button>
+            </div>
+          </div>
+
+          ${isRevealed ? `
+            <div class="conf-tip-box">
+              <span class="conf-tip-label">Mẹo phân biệt:</span>
+              <span>${escHtml(g.tip)}</span>
+            </div>
+          ` : ""}
+
+          <div class="${gridCls}">${cardsHtml}</div>
+        </section>
+      `;
+    }).join("");
+
+    bindConfCardInteractions(listEl, () => renderConfusing({ skipSync: true }));
+
+    listEl.querySelectorAll("[data-conf-drill]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const g = confusingGroupMap.get(btn.dataset.confDrill);
+        if (!g) return;
+        const qs = g.items.map(it => uniqueMap.get(it.cid)).filter(Boolean);
+        startSession({
+          title: `Dễ nhầm ${g.id}: ${g.title}`,
+          mode: "practice",
+          examSlug: null,
+          questions: qs,
+          forceShuffleQ: true,
+        });
+      });
+    });
+
+    if (scrollGroupId) {
+      const targetEl = document.getElementById(`conf-group-${scrollGroupId}`);
+      if (targetEl) {
+        requestAnimationFrame(() => {
+          targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+          targetEl.classList.add("is-pulse");
+          setTimeout(() => targetEl.classList.remove("is-pulse"), 1400);
+        });
+      }
+    }
+
+    if (!skipSync) syncHash(false);
+  }
+
+  function renderConfusingModalBody() {
+    const g = confusingGroupMap.get(confState.modalGroupId);
+    if (!g) return;
+    $("confModalTitle").innerHTML = `
+      <span class="conf-gid-pill">${escHtml(g.id)}</span>
+      <span>${escHtml(g.title)}</span>
+      <span class="conf-trap-pill">${escHtml(g.badge)}</span>
+    `;
+    const gridCls = g.items.length === 3 ? "conf-grid conf-grid-3" : "conf-grid";
+    const cardsHtml = g.items.map(it => {
+      const cardKey = `modal:${g.id}:${it.cid}`;
+      return renderConfItemCardHtml(g, it, {
+        focusCid: confState.modalFocusCid,
+        hideAns: false,
+        revealed: true,
+        expanded: !!confState.expandedOpts[cardKey],
+        scopePrefix: "modal",
+      });
+    }).join("");
+
+    $("confModalBody").innerHTML = `
+      <div class="conf-tip-box" style="margin-bottom:0.85rem;">
+        <span class="conf-tip-label">Mẹo phân biệt:</span>
+        <span>${escHtml(g.tip)}</span>
+      </div>
+      <div class="${gridCls}">${cardsHtml}</div>
+    `;
+    bindConfCardInteractions($("confModalBody"), renderConfusingModalBody);
+  }
+
+  function openConfusingModal(groupId, focusCid = null) {
+    const g = confusingGroupMap.get(groupId);
+    if (!g) return;
+    confState.modalGroupId = groupId;
+    confState.modalFocusCid = focusCid;
+    renderConfusingModalBody();
+    const drillBtn = $("btnConfModalDrill");
+    if (drillBtn) drillBtn.textContent = `Luyện nhóm này (${g.items.length} câu)`;
+    $("confusingModal").style.display = "flex";
+  }
+
+  function closeConfusingModal() {
+    $("confusingModal").style.display = "none";
+    confState.modalGroupId = null;
+    confState.modalFocusCid = null;
   }
 
   // ==================== STUDY BANK VIEW ====================
@@ -2855,6 +3335,8 @@
       if (ch === "1" && q.choose !== 1) return false;
       if (ch === "multi" && q.choose <= 1) return false;
       if (ch === "hot" && q.appearances < 3) return false;
+      if (ch === "confusing" && !confusingCidSet.has(q.cid)) return false;
+      if (ch === "confusing1" && !confusingTier1CidSet.has(q.cid)) return false;
       if (ch === "mastered" && !progress.mastered[q.cid]) return false;
       if (ch === "mistakes" && !progress.mistakes[q.cid]) return false;
       if (ch === "bookmarks" && !progress.bookmarks[q.cid]) return false;
@@ -2944,6 +3426,7 @@
               <span class="badge badge-choose ${q.choose > 1 ? "multi" : ""}">Chọn ${q.choose} đáp án</span>
               <span class="badge badge-topic">${escHtml(TOPIC_VI[q.topic] || q.topic)}</span>
               ${q.appearances >= 2 ? `<span class="badge">Ra thi ${q.appearances} đề</span>` : ""}
+              ${confusingBadgeHtml(q.cid)}
             </div>
             <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
               ${hideAll ? `<button class="btn-tool" data-reveal="${q.cid}">${showAns ? "Ẩn đáp án" : "Hiện đáp án"}</button>` : ""}
@@ -3007,6 +3490,9 @@
     });
     $("bankList").querySelectorAll("button[data-img]").forEach(b => {
       b.addEventListener("click", () => openImageModal(b.dataset.img, b.dataset.imgtitle));
+    });
+    $("bankList").querySelectorAll("[data-open-conf]").forEach(b => {
+      b.addEventListener("click", () => openConfusingModal(b.dataset.openConf, b.dataset.focusCid || null));
     });
 
     updateMobileSlimBars();
@@ -3117,6 +3603,16 @@
           initLearnPool(srcKey, { skipSync: true });
         }
         showView("learn", { pushHash: false });
+        return;
+      }
+
+      if (route === "confusing") {
+        const tier = params.get("tier");
+        confState.tier = ["1", "2", "unmastered"].includes(tier) ? tier : "all";
+        confState.search = params.get("q") || "";
+        const jumpG = params.get("g") || null;
+        showView("confusing", { pushHash: false });
+        if (jumpG) renderConfusing({ skipSync: true, scrollGroupId: jumpG });
         return;
       }
 
@@ -3233,7 +3729,7 @@
     const dx = t.clientX - touchStartX;
     const dy = t.clientY - touchStartY;
     if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
-    if (!mobileDrawerOpen && dx > 55 && $("imageModal").style.display !== "flex" && !cmdState.open && $("finishModal").style.display !== "flex" && $("fcResumeModal").style.display !== "flex") {
+    if (!mobileDrawerOpen && dx > 55 && $("imageModal").style.display !== "flex" && $("confusingModal").style.display !== "flex" && !cmdState.open && $("finishModal").style.display !== "flex" && $("fcResumeModal").style.display !== "flex") {
       openMobileDrawer(true);
     } else if (mobileDrawerOpen && dx < -55) {
       closeMobileDrawer();
@@ -3278,6 +3774,115 @@
     const qs = DATA.unique_questions.filter(q => q.choose > 1);
     startSession({ title: `Câu chọn nhiều đáp án (${qs.length} câu)`, mode: "practice", examSlug: null, questions: qs });
   });
+  if ($("btnConfusing")) {
+    $("btnConfusing").addEventListener("click", () => showView("confusing"));
+  }
+
+  // Confusing Pairs View & Modal Controls
+  if ($("confTierPills")) {
+    $("confTierPills").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-ctier]");
+      if (!btn) return;
+      confState.tier = btn.dataset.ctier || "all";
+      renderConfusing();
+    });
+  }
+  let confSearchTimer = null;
+  if ($("confSearchInput")) {
+    $("confSearchInput").addEventListener("input", () => {
+      clearTimeout(confSearchTimer);
+      confSearchTimer = setTimeout(() => {
+        confState.search = $("confSearchInput").value;
+        renderConfusing();
+      }, 100);
+    });
+  }
+  if ($("confHideAnswers")) {
+    $("confHideAnswers").addEventListener("change", () => {
+      confState.hideAnswers = $("confHideAnswers").checked;
+      confState.revealed = {};
+      renderConfusing({ skipSync: true });
+    });
+  }
+  function getActiveConfusingPool() {
+    const groups = getFilteredConfusingGroups();
+    const out = [];
+    const seen = new Set();
+    groups.forEach(g => g.items.forEach(it => {
+      if (seen.has(it.cid)) return;
+      const q = uniqueMap.get(it.cid);
+      if (!q) return;
+      if (confState.tier === "unmastered" && progress.mastered[q.cid]) return;
+      seen.add(it.cid);
+      out.push(q);
+    }));
+    return out;
+  }
+  if ($("btnConfQuiz")) {
+    $("btnConfQuiz").addEventListener("click", () => {
+      const qs = getActiveConfusingPool();
+      if (!qs.length) { alert("Không có câu hỏi nào trong bộ lọc Dễ nhầm hiện tại!"); return; }
+      const tierLbl = confState.tier === "1" ? "Mức 1" : confState.tier === "2" ? "Mức 2" : confState.tier === "unmastered" ? "Chưa thuộc" : "Tất cả";
+      startSession({
+        title: `Luyện phản xạ Dễ nhầm (${tierLbl} · ${qs.length} câu)`,
+        mode: "practice",
+        examSlug: null,
+        questions: qs,
+        forceShuffleQ: true,
+      });
+    });
+  }
+  if ($("btnConfLearn")) {
+    $("btnConfLearn").addEventListener("click", () => {
+      const srcKey = confState.tier === "1" ? "confusing:1" : confState.tier === "2" ? "confusing:2" : "confusing";
+      if (!confState.search.trim() && confState.tier !== "unmastered") {
+        $("learnSourceSelect").value = srcKey;
+        initLearnPool(srcKey);
+      } else {
+        const qs = getActiveConfusingPool();
+        if (!qs.length) { alert("Không có câu hỏi nào trong bộ lọc!"); return; }
+        initLearnCustom(shuffleArray(qs), `Câu dễ nhầm (${qs.length} câu)`, "custom");
+      }
+      showView("learn");
+    });
+  }
+  if ($("btnConfFc")) {
+    $("btnConfFc").addEventListener("click", () => {
+      const srcKey = confState.tier === "1" ? "confusing:1" : confState.tier === "2" ? "confusing:2" : "confusing";
+      openFlashcardDeck(srcKey, { switchView: true });
+    });
+  }
+  if ($("btnCloseConfModal")) $("btnCloseConfModal").addEventListener("click", closeConfusingModal);
+  if ($("confusingModal")) {
+    $("confusingModal").addEventListener("click", (e) => {
+      if (e.target === $("confusingModal")) closeConfusingModal();
+    });
+  }
+  if ($("btnConfModalDrill")) {
+    $("btnConfModalDrill").addEventListener("click", () => {
+      const g = confusingGroupMap.get(confState.modalGroupId);
+      closeConfusingModal();
+      if (!g) return;
+      const qs = g.items.map(it => uniqueMap.get(it.cid)).filter(Boolean);
+      startSession({
+        title: `Dễ nhầm ${g.id}: ${g.title}`,
+        mode: "practice",
+        examSlug: null,
+        questions: qs,
+        forceShuffleQ: true,
+      });
+    });
+  }
+  if ($("btnConfModalOpenView")) {
+    $("btnConfModalOpenView").addEventListener("click", () => {
+      const gid = confState.modalGroupId;
+      closeConfusingModal();
+      confState.tier = "all";
+      confState.search = "";
+      showView("confusing");
+      if (gid) renderConfusing({ skipSync: true, scrollGroupId: gid });
+    });
+  }
 
   // EOS Quiz Controls
   $("btnExitQuiz").addEventListener("click", () => showView("home"));
@@ -3385,7 +3990,8 @@
     initFlashcardDeck(key);
     closeMobileDrawer();
   });
-  $("fcScene").addEventListener("click", () => {
+  $("fcScene").addEventListener("click", (e) => {
+    if (e.target.closest(".conf-callout")) return;
     const sel = window.getSelection ? window.getSelection().toString() : "";
     if (sel && sel.length > 0) return;
     fcFlip();
@@ -3507,6 +4113,10 @@
       if (e.key === "Escape") closeImageModal();
       return;
     }
+    if ($("confusingModal") && $("confusingModal").style.display === "flex") {
+      if (e.key === "Escape") { e.preventDefault(); closeConfusingModal(); }
+      return;
+    }
     if ($("finishModal").style.display === "flex") {
       if (e.key === "Escape") closeFinishModal();
       return;
@@ -3616,7 +4226,7 @@
   });
 
   // ==================== AUTO-DETECT XBOX / GAMEPAD CONTROLLER ENGINE ====================
-  const GP_TAB_ORDER = ["home", "learn", "flashcard", "bank", "history"];
+  const GP_TAB_ORDER = ["home", "learn", "flashcard", "confusing", "bank", "history"];
   const GP_BTN_NAMES = {
     0: "A (Chọn / Lật)",
     1: "B (Lưu / Đóng)",
@@ -3746,6 +4356,7 @@
   function getActiveGpScope() {
     if ($("gamepadHelpModal") && $("gamepadHelpModal").style.display === "flex") return $("gamepadHelpModal");
     if ($("imageModal") && $("imageModal").style.display === "flex") return $("imageModal");
+    if ($("confusingModal") && $("confusingModal").style.display === "flex") return $("confusingModal");
     if ($("finishModal") && $("finishModal").style.display === "flex") return $("finishModal");
     if ($("fcResumeModal") && $("fcResumeModal").style.display === "flex") return $("fcResumeModal");
     if ($("cmdPaletteModal") && $("cmdPaletteModal").style.display === "flex") return $("cmdPaletteModal");
@@ -4046,6 +4657,7 @@
     const modalOpen =
       $("gamepadHelpModal").style.display === "flex" ||
       $("imageModal").style.display === "flex" ||
+      ($("confusingModal") && $("confusingModal").style.display === "flex") ||
       $("finishModal").style.display === "flex" ||
       $("fcResumeModal").style.display === "flex" ||
       cmdState.open ||
@@ -4109,6 +4721,13 @@
         gpRumble("tick");
         updateGpHud(true);
       }
+      return;
+    }
+
+    // 2b. Confusing Pair Compare Modal open
+    if ($("confusingModal") && $("confusingModal").style.display === "flex") {
+      if (btnIdx === 1 || btnIdx === 10) { closeConfusingModal(); gpRumble("tick"); updateGpHud(true); }
+      else if (btnIdx === 0) { if (!activateGpFocusEl()) closeConfusingModal(); }
       return;
     }
 
@@ -4324,7 +4943,14 @@
       return;
     }
     if (btnIdx === 4 || btnIdx === 5) {
-      if (v === "bank") {
+      if (v === "confusing") {
+      const p = new URLSearchParams();
+      if (confState.tier && confState.tier !== "all") p.set("tier", confState.tier);
+      if (confState.search.trim()) p.set("q", confState.search.trim());
+      const qs = p.toString();
+      return `confusing${qs ? "?" + qs : ""}`;
+    }
+    if (v === "bank") {
         const navBtn = $("bankPaginationTop")?.querySelector(btnIdx === 4 ? ".page-btn:first-child" : ".page-btn:last-child");
         if (navBtn) { navBtn.click(); gpRumble("tick"); }
         return;
