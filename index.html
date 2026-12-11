@@ -43,7 +43,7 @@
   <link rel="apple-touch-icon-precomposed" sizes="180x180" href="icons/apple-touch-icon.png?v=3" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=3" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3" />
-  <link rel="stylesheet" href="styles.css?v=24" />
+  <link rel="stylesheet" href="styles.css?v=25" />
 </head>
 <body>
   <!-- ==================== GLOBAL LIQUID GLASS TOPBAR ==================== -->
@@ -82,6 +82,9 @@
           <img class="ui-ic ui-ic-sm" src="icons/ui/search.png?v=2" alt="" />
           <span class="cmd-label">Tìm</span>
           <span class="kbd">Ctrl+K</span>
+        </button>
+        <button class="icon-btn" id="btnGlobalExpand" data-expand-toggle="1" data-expand-icon-only="1" title="Mở rộng toàn màn hình (Phím F / Esc)" aria-label="Mở rộng toàn màn hình" aria-pressed="false">
+          <svg class="ui-svg-ic" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
         </button>
         <button class="icon-btn" id="btnTheme" title="Đổi Đen / Trắng">
           <img class="ui-ic" src="icons/ui/theme.png?v=2" alt="" />
@@ -137,6 +140,7 @@
 
     <div class="mobile-drawer-foot">
       <button class="btn btn-secondary btn-sm" id="btnDrawerCmd" style="flex:1;"><img class="ui-ic ui-ic-sm" src="icons/ui/search.png?v=2" alt="" /><span>Tìm 404 câu</span></button>
+      <button class="btn btn-outline btn-sm" id="btnDrawerExpand" data-expand-toggle="1" title="Mở rộng toàn màn hình"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
       <button class="btn btn-outline btn-sm" id="btnDrawerTheme"><img class="ui-ic ui-ic-sm" src="icons/ui/theme.png?v=2" alt="" /><span id="drawerThemeLabel">Sáng</span></button>
     </div>
   </aside>
@@ -230,7 +234,10 @@
             <input type="checkbox" id="optShuffleOpt" />
             <span>Xáo trộn đáp án</span>
           </label>
-          <button class="btn btn-ghost btn-sm" id="btnPracticeAll" style="margin-left:auto;"><img class="ui-ic ui-ic-sm" src="icons/ui/book.png?v=2" alt="" /><span>Luyện 404 câu</span></button>
+          <div style="margin-left:auto; display:flex; gap:0.4rem; flex-wrap:wrap;">
+            <button class="btn btn-ghost btn-sm" id="btnPracticeAll"><img class="ui-ic ui-ic-sm" src="icons/ui/book.png?v=2" alt="" /><span>Luyện 404 câu</span></button>
+            <button class="btn btn-ghost btn-sm" id="btnHomeExpand" data-expand-toggle="1" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
+          </div>
         </div>
       </div>
 
@@ -345,6 +352,7 @@
                 <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
                   <button class="btn-tool" id="btnQuizTranslate" title="Dịch câu hỏi &amp; đáp án sang tiếng Việt (Phím V)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg><span>Dịch VI</span></button>
                   <button class="btn-tool" id="btnViewImage"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png?v=2" alt="" /><span>Ảnh gốc</span></button>
+                  <button class="btn-tool" id="btnQuizExpand" data-expand-toggle="1" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
                 </div>
               </div>
 
@@ -433,7 +441,7 @@
                     <button class="btn-tool" id="btnFcCopyFront"><img class="ui-ic ui-ic-sm" src="icons/ui/copy.png?v=2" alt="" /><span>Copy</span></button>
                     <button class="btn-tool" id="btnFcBookmark"><img class="ui-ic ui-ic-sm" src="icons/ui/bookmark.png?v=2" alt="" /><span>Lưu</span></button>
                     <button class="btn-tool" id="btnFcImageFront"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png?v=2" alt="" /><span>Phóng to</span></button>
-                    <button class="btn-tool" id="btnFcExpandFront" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
+                    <button class="btn-tool" id="btnFcExpandFront" data-expand-toggle="1" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
                   </div>
                 </div>
 
@@ -465,7 +473,7 @@
                     <button class="btn-tool" id="btnFcTranslateBack" title="Dịch đáp án sang tiếng Việt (Phím V)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg><span>Dịch VI</span></button>
                     <button class="btn-tool" id="btnFcCopyBack"><img class="ui-ic ui-ic-sm" src="icons/ui/copy.png?v=2" alt="" /><span>Copy</span></button>
                     <button class="btn-tool" id="btnFcImageBack"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png?v=2" alt="" /><span>Ảnh gốc</span></button>
-                    <button class="btn-tool" id="btnFcExpandBack" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
+                    <button class="btn-tool" id="btnFcExpandBack" data-expand-toggle="1" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
                   </div>
                 </div>
 
@@ -550,6 +558,7 @@
               <button class="btn-tool" id="btnLearnTranslate" title="Dịch câu hỏi &amp; đáp án sang tiếng Việt (Phím V)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg><span>Dịch VI</span></button>
               <button class="btn-tool" id="btnLearnBookmark"><img class="ui-ic ui-ic-sm" src="icons/ui/bookmark.png?v=2" alt="" /><span>Lưu</span></button>
               <button class="btn-tool" id="btnLearnImage"><img class="ui-ic ui-ic-sm" src="icons/ui/image.png?v=2" alt="" /><span>Ảnh gốc</span></button>
+              <button class="btn-tool" id="btnLearnExpand" data-expand-toggle="1" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
             </div>
           </div>
 
@@ -590,11 +599,14 @@
 
       <div class="review-controls">
         <h3>Chi tiết từng câu</h3>
-        <div class="filter-pills" id="reviewFilterPills">
-          <button class="pill active" data-rfilter="all">Tất cả</button>
-          <button class="pill" data-rfilter="wrong">Câu sai</button>
-          <button class="pill" data-rfilter="correct">Câu đúng</button>
-          <button class="pill" data-rfilter="unanswered">Chưa làm</button>
+        <div class="review-controls-right">
+          <div class="filter-pills" id="reviewFilterPills">
+            <button class="pill active" data-rfilter="all">Tất cả</button>
+            <button class="pill" data-rfilter="wrong">Câu sai</button>
+            <button class="pill" data-rfilter="correct">Câu đúng</button>
+            <button class="pill" data-rfilter="unanswered">Chưa làm</button>
+          </div>
+          <button class="btn btn-outline btn-sm" id="btnResultExpand" data-expand-toggle="1" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
         </div>
       </div>
       <div class="review-list" id="reviewList"></div>
@@ -612,6 +624,7 @@
           <button class="btn btn-primary btn-sm" id="btnConfQuiz"><img class="ui-ic ui-ic-sm" src="icons/ui/exam.png?v=2" alt="" /><span>Luyện phản xạ</span></button>
           <button class="btn btn-secondary btn-sm" id="btnConfLearn"><img class="ui-ic ui-ic-sm" src="icons/ui/learn.png?v=2" alt="" /><span>Learn</span></button>
           <button class="btn btn-outline btn-sm" id="btnConfFc"><img class="ui-ic ui-ic-sm" src="icons/ui/flashcard.png?v=2" alt="" /><span>Flashcard</span></button>
+          <button class="btn btn-outline btn-sm" id="btnConfExpand" data-expand-toggle="1" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
         </div>
       </div>
 
@@ -642,6 +655,7 @@
         <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
           <button class="btn btn-primary btn-sm" id="btnQuizFromFilter"><img class="ui-ic ui-ic-sm" src="icons/ui/exam.png?v=2" alt="" /><span>Luyện bộ lọc</span></button>
           <button class="btn btn-secondary btn-sm" id="btnLearnFromFilter"><img class="ui-ic ui-ic-sm" src="icons/ui/learn.png?v=2" alt="" /><span>Learn bộ lọc</span></button>
+          <button class="btn btn-outline btn-sm" id="btnBankExpand" data-expand-toggle="1" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
         </div>
       </div>
 
@@ -691,7 +705,10 @@
     <section id="view-history" class="view">
       <div class="section-header">
         <h2><img class="ui-ic ui-ic-md" src="icons/ui/history.png?v=2" alt="" /><span>Lịch sử</span></h2>
-        <button class="btn btn-danger-outline btn-sm" id="btnResetProgress">Xóa tiến độ</button>
+        <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" id="btnHistoryExpand" data-expand-toggle="1" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
+          <button class="btn btn-danger-outline btn-sm" id="btnResetProgress">Xóa tiến độ</button>
+        </div>
       </div>
       <div id="historyList" class="history-list"></div>
     </section>
@@ -1002,10 +1019,16 @@
     </nav>
   </div>
 
+  <!-- ==================== FLOATING COLLAPSE PILL (PAGE FOCUS MODE) ==================== -->
+  <button type="button" class="floating-collapse-btn" id="floatingCollapseBtn" data-expand-toggle="1" title="Thu gọn về giao diện thường (Phím F / Esc)" aria-label="Thu gọn">
+    <svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+    <span>Thu gọn</span>
+  </button>
+
   <div class="copy-toast" id="copyToast" role="status" aria-live="polite"></div>
 
   <script src="quiz_data.js"></script>
   <script src="confusing_data.js?v=1"></script>
-  <script src="app.js?v=18"></script>
+  <script src="app.js?v=19"></script>
 </body>
 </html>

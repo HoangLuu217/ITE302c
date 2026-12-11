@@ -982,25 +982,42 @@
     } catch (e) {}
   }
 
+  let appFocusMode = false;
   let fcFocusMode = false;
   let fcEnteredFullscreen = false;
 
-  function setFcFocusMode(enabled, { syncFullscreen = true } = {}) {
-    fcFocusMode = !!enabled;
-    document.documentElement.classList.toggle("fc-focus-mode", fcFocusMode);
-    document.body.classList.toggle("fc-focus-mode", fcFocusMode);
-    ["btnFcExpandFront", "btnFcExpandBack"].forEach(id => {
-      const btn = $(id);
-      if (!btn) return;
-      btn.classList.toggle("active", fcFocusMode);
-      btn.setAttribute("aria-pressed", fcFocusMode ? "true" : "false");
-      btn.innerHTML = fcFocusMode
-        ? `${COLLAPSE_SVG}<span>Thu gọn</span>`
-        : `${EXPAND_SVG}<span>Mở rộng</span>`;
+  function syncFocusModeViewClasses(viewName = activeViewName()) {
+    const isFc = viewName === "flashcard";
+    const fcActive = appFocusMode && isFc;
+    const pageActive = appFocusMode && !isFc;
+    fcFocusMode = fcActive;
+
+    document.documentElement.classList.toggle("fc-focus-mode", fcActive);
+    document.body.classList.toggle("fc-focus-mode", fcActive);
+    document.documentElement.classList.toggle("page-focus-mode", pageActive);
+    document.body.classList.toggle("page-focus-mode", pageActive);
+
+    document.querySelectorAll("[data-expand-toggle]").forEach(btn => {
+      btn.classList.toggle("active", appFocusMode);
+      btn.setAttribute("aria-pressed", appFocusMode ? "true" : "false");
+      if (btn.dataset.expandIconOnly === "1") {
+        btn.innerHTML = appFocusMode ? COLLAPSE_SVG : EXPAND_SVG;
+        btn.title = appFocusMode ? "Thu gọn (Phím F / Esc)" : "Mở rộng toàn màn hình (Phím F / Esc)";
+        btn.setAttribute("aria-label", appFocusMode ? "Thu gọn" : "Mở rộng toàn màn hình");
+      } else {
+        btn.innerHTML = appFocusMode
+          ? `${COLLAPSE_SVG}<span>Thu gọn</span>`
+          : `${EXPAND_SVG}<span>Mở rộng</span>`;
+      }
     });
+  }
+
+  function setAppFocusMode(enabled, { syncFullscreen = true } = {}) {
+    appFocusMode = !!enabled;
+    syncFocusModeViewClasses();
 
     if (syncFullscreen) {
-      if (fcFocusMode) {
+      if (appFocusMode) {
         if (isDesktopFullscreenCapable() && !getFullscreenElement()) {
           fcEnteredFullscreen = true;
           requestDocFullscreen();
@@ -1012,16 +1029,20 @@
       }
     }
 
-    if (!fcFocusMode) {
+    if (!appFocusMode) {
       requestAnimationFrame(() => syncAllGlassSliders({ instant: true }));
     }
   }
 
+  function setFcFocusMode(enabled, opts) {
+    setAppFocusMode(enabled, opts);
+  }
+
   function handleFullscreenChange() {
     const isFs = !!getFullscreenElement();
-    if (!isFs && fcFocusMode && fcEnteredFullscreen) {
+    if (!isFs && appFocusMode && fcEnteredFullscreen) {
       fcEnteredFullscreen = false;
-      setFcFocusMode(false, { syncFullscreen: false });
+      setAppFocusMode(false, { syncFullscreen: false });
     }
     requestAnimationFrame(() => syncAllGlassSliders({ instant: true }));
   }
@@ -1029,7 +1050,6 @@
   document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
 
   function showView(name, { pushHash = true } = {}) {
-    if (name !== "flashcard" && fcFocusMode) setFcFocusMode(false);
     if (name !== "flashcard") syncCurrentFcToDeckSaves();
     if (name !== "quiz") pauseTimer();
     else if (session && session.mode === "exam" && !session.finished && session.timeLeftSec > 0) startExamTimer();
@@ -1038,6 +1058,7 @@
     document.querySelectorAll(".nav-tab, .drawer-nav-item, .dock-tab").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.view === name);
     });
+    syncFocusModeViewClasses(name);
     syncNavSliders({ instant: false });
 
     if (name === "home") renderHome();
@@ -4020,12 +4041,14 @@
   };
   $("btnFcImageFront").addEventListener("click", openFcImg);
   $("btnFcImageBack").addEventListener("click", openFcImg);
-  const onFcExpandClick = (e) => {
+  const onExpandToggleClick = (e) => {
     e.stopPropagation();
-    setFcFocusMode(!fcFocusMode);
+    if (e.currentTarget && e.currentTarget.id === "btnDrawerExpand") closeMobileDrawer();
+    setAppFocusMode(!appFocusMode);
   };
-  $("btnFcExpandFront").addEventListener("click", onFcExpandClick);
-  $("btnFcExpandBack").addEventListener("click", onFcExpandClick);
+  document.querySelectorAll("[data-expand-toggle]").forEach(btn => {
+    btn.addEventListener("click", onExpandToggleClick);
+  });
 
   // Learn Mode Controls
   $("learnSourceSelect").addEventListener("change", () => { initLearnPool($("learnSourceSelect").value); closeMobileDrawer(); });
@@ -4156,6 +4179,17 @@
     const key = e.key.toLowerCase();
     const mapNum = { "1": "A", "2": "B", "3": "C", "4": "D", "a": "A", "b": "B", "c": "C", "d": "D" };
 
+    if (e.key === "Escape" && appFocusMode) {
+      e.preventDefault();
+      setAppFocusMode(false);
+      return;
+    }
+    if (key === "f" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      setAppFocusMode(!appFocusMode);
+      return;
+    }
+
     if (view === "quiz" && session && !session.finished) {
       if (mapNum[key]) {
         const q = session.questions[session.index];
@@ -4178,7 +4212,7 @@
           session.index++;
           renderCurrentQuestion();
         }
-      } else if (key === "f") {
+      } else if (key === "s") {
         e.preventDefault();
         $("btnToggleBookmark").click();
       } else if (key === "i") {
@@ -4192,8 +4226,6 @@
     }
 
     if (view === "flashcard") {
-      if (e.key === "Escape" && fcFocusMode) { e.preventDefault(); setFcFocusMode(false); return; }
-      if (key === "f") { e.preventDefault(); setFcFocusMode(!fcFocusMode); return; }
       if (!fc || !fc.queue.length) return;
       if (e.key === " " || e.code === "Space") { e.preventDefault(); fcFlip(); }
       else if (key === "t") { e.preventDefault(); setFcFrontMode(fcFrontMode === "image" ? "text" : "image"); }
@@ -4912,8 +4944,15 @@
     }
 
     // 11. HOME / BANK / RESULT / HISTORY
+    if (btnIdx === 11) {
+      setAppFocusMode(!appFocusMode);
+      gpRumble("tick");
+      updateGpHud(true);
+      return;
+    }
     if (btnIdx === 8) { $("btnTheme").click(); gpRumble("tick"); return; }
     if (btnIdx === 10) {
+      if (appFocusMode) { setAppFocusMode(false); gpRumble("tick"); updateGpHud(true); return; }
       if (v !== "home") { showView("home"); clearGpFocus(); gpRumble("tick"); }
       return;
     }
@@ -4944,13 +4983,16 @@
     }
     if (btnIdx === 4 || btnIdx === 5) {
       if (v === "confusing") {
-      const p = new URLSearchParams();
-      if (confState.tier && confState.tier !== "all") p.set("tier", confState.tier);
-      if (confState.search.trim()) p.set("q", confState.search.trim());
-      const qs = p.toString();
-      return `confusing${qs ? "?" + qs : ""}`;
-    }
-    if (v === "bank") {
+        const pills = Array.from(document.querySelectorAll("#confTierPills .pill"));
+        const ai = pills.findIndex(p => p.classList.contains("active"));
+        if (pills.length) {
+          const nextIdx = (ai + (btnIdx === 5 ? 1 : -1) + pills.length) % pills.length;
+          pills[nextIdx].click();
+          gpRumble("tick");
+        }
+        return;
+      }
+      if (v === "bank") {
         const navBtn = $("bankPaginationTop")?.querySelector(btnIdx === 4 ? ".page-btn:first-child" : ".page-btn:last-child");
         if (navBtn) { navBtn.click(); gpRumble("tick"); }
         return;
