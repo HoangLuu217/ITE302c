@@ -4360,7 +4360,7 @@
 
     if (view === "flashcard") {
       if (!fc || !fc.queue.length) return;
-      if (e.key === " " || e.code === "Space") { e.preventDefault(); fcFlip(); }
+      if (e.key === " " || e.code === "Space" || e.key === "ArrowDown") { e.preventDefault(); if (!e.repeat) fcFlip(); }
       else if (key === "t") { e.preventDefault(); setFcFrontMode(fcFrontMode === "image" ? "text" : "image"); }
       else if (key === "1") { e.preventDefault(); fcMarkDontKnow(); }
       else if (key === "2") { e.preventDefault(); fcMarkKnow(); }
