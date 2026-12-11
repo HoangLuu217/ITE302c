@@ -800,6 +800,41 @@
     toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
   }
 
+  function syncBookmarkBtn(btn, isBm) {
+    if (!btn) return;
+    btn.classList.add("btn-bm");
+    btn.classList.toggle("active", isBm);
+    btn.classList.toggle("is-saved", isBm);
+    btn.setAttribute("aria-pressed", isBm ? "true" : "false");
+    btn.title = isBm ? "Đã lưu — Bấm để bỏ lưu" : "Lưu câu này";
+    btn.innerHTML = `${uiIcon("bookmark")}<span>${isBm ? "Đã lưu" : "Lưu"}</span>`;
+  }
+
+  function toggleBookmark(cid) {
+    if (!cid) return false;
+    const nowSaved = !progress.bookmarks[cid];
+    if (nowSaved) progress.bookmarks[cid] = true;
+    else delete progress.bookmarks[cid];
+    saveProgress();
+    const totalBm = Object.keys(progress.bookmarks).length;
+    if ($("bookmarksCountText")) $("bookmarksCountText").textContent = `${totalBm} câu`;
+    showToast(nowSaved ? `★ Đã lưu ${cid} (${totalBm} câu đã lưu)` : `Đã bỏ lưu ${cid}`);
+    // Sync underlying active view's bookmark button when toggled inside a modal
+    const v = activeViewName();
+    if (v === "quiz" && session && session.questions[session.index]?.cid === cid) {
+      syncBookmarkBtn($("btnToggleBookmark"), nowSaved);
+    } else if (v === "flashcard" && fc && fc.queue[fc.idx]?.cid === cid) {
+      syncBookmarkBtn($("btnFcBookmark"), nowSaved);
+    } else if (v === "learn" && learn && learn.queue.length && learn.roundItems[learn.queue[0]]?.q?.cid === cid) {
+      syncBookmarkBtn($("btnLearnBookmark"), nowSaved);
+    } else if (v === "bank" && ($("confusingModal")?.style.display === "flex" || cmdState.open)) {
+      renderBank({ skipSync: true });
+    } else if (v === "confusing" && ($("confusingModal")?.style.display === "flex" || cmdState.open)) {
+      renderConfusing({ skipSync: true });
+    }
+    return nowSaved;
+  }
+
   function copyToClipboard(text, label = "Đã copy vào clipboard!") {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(() => showToast("✓ " + label)).catch(() => fallbackCopy(text, label));
@@ -1789,8 +1824,7 @@
 
     const bmBtn = $("btnToggleBookmark");
     const isBm = !!progress.bookmarks[q.cid];
-    bmBtn.classList.toggle("active", isBm);
-    bmBtn.innerHTML = `${uiIcon("bookmark")}<span>${isBm ? "Đã lưu" : "Lưu"}</span>`;
+    syncBookmarkBtn(bmBtn, isBm);
 
     $("qNumberBadge").textContent = q.q_num ? `Question ${idx + 1} / ${total} (Gốc #${q.q_num})` : `Question ${idx + 1} / ${total} (${q.cid})`;
     $("qTopicBadge").textContent = TOPIC_VI[q.topic] || q.topic;
@@ -2316,8 +2350,7 @@
 
     const bmBtn = $("btnFcBookmark");
     const isBm = !!progress.bookmarks[q.cid];
-    bmBtn.classList.toggle("active", isBm);
-    bmBtn.innerHTML = `${uiIcon("bookmark")}<span>${isBm ? "Đã lưu" : "Lưu"}</span>`;
+    syncBookmarkBtn(bmBtn, isBm);
 
     $("btnFcSwitchMode").innerHTML = fcFrontMode === "image"
       ? `${uiIcon("copy")}<span>Chữ</span>`
@@ -2613,8 +2646,7 @@
 
     const bmBtn = $("btnLearnBookmark");
     const isBm = !!progress.bookmarks[q.cid];
-    bmBtn.classList.toggle("active", isBm);
-    bmBtn.innerHTML = `${uiIcon("bookmark")}<span>${isBm ? "Đã lưu" : "Lưu"}</span>`;
+    syncBookmarkBtn(bmBtn, isBm);
 
     const lViKey = viKeyOf(q);
     const lViEntry = viAutoTranslate ? getCachedVi(q) : null;
@@ -2911,7 +2943,7 @@
         <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
           <button class="btn-tool ${cOpen ? "active" : ""}" id="btnCmdTranslate">${TRANSLATE_SVG}<span>${cLoading ? "Đang dịch..." : cOpen ? "Đã dịch VI" : "Dịch VI"}</span></button>
           <button class="btn-tool" id="btnCmdCopy">${uiIcon("copy")}<span>Copy</span></button>
-          <button class="btn-tool ${isBm ? "active" : ""}" id="btnCmdBm">${uiIcon("bookmark")}<span>${isBm ? "Đã lưu" : "Lưu"}</span></button>
+          <button class="btn-tool btn-bm ${isBm ? "active is-saved" : ""}" id="btnCmdBm" aria-pressed="${isBm ? "true" : "false"}" title="${isBm ? "Đã lưu — Bấm để bỏ lưu" : "Lưu câu này"}">${uiIcon("bookmark")}<span>${isBm ? "Đã lưu" : "Lưu"}</span></button>
           <button class="btn-tool" id="btnCmdImg">${uiIcon("image")}<span>Ảnh gốc</span></button>
         </div>
       </div>
@@ -2945,9 +2977,7 @@
     });
     $("btnCmdCopy").addEventListener("click", () => copyToClipboard(formatQuestionPlainText(q, true), "Đã copy câu hỏi & đáp án!"));
     $("btnCmdBm").addEventListener("click", () => {
-      if (progress.bookmarks[q.cid]) delete progress.bookmarks[q.cid];
-      else progress.bookmarks[q.cid] = true;
-      saveProgress();
+      toggleBookmark(q.cid);
       renderCmdPreview(q, tokens);
     });
     $("btnCmdImg").addEventListener("click", () => openImageModal(q.image_rel, `${q.cid} · ${q.exams[0] || ""}`));
@@ -3069,7 +3099,7 @@
           </div>
           <div class="conf-item-tools">
             <button type="button" class="btn-tool btn-tool-xs ${cOpen ? "active" : ""}" data-conf-tr="${escHtml(cKey)}" title="Dịch sang tiếng Việt">${TRANSLATE_SVG}<span>${cLoading ? "..." : "VI"}</span></button>
-            <button type="button" class="btn-tool btn-tool-xs ${isBm ? "active" : ""}" data-conf-bm="${escHtml(q.cid)}" title="${isBm ? "Bỏ lưu" : "Lưu câu"}">${uiIcon("bookmark")}</button>
+            <button type="button" class="btn-tool btn-tool-xs btn-bm ${isBm ? "active is-saved" : ""}" data-conf-bm="${escHtml(q.cid)}" aria-pressed="${isBm ? "true" : "false"}" title="${isBm ? "Đã lưu — Bấm để bỏ lưu" : "Lưu câu này"}">${uiIcon("bookmark")}<span>${isBm ? "Đã lưu" : "Lưu"}</span></button>
             <button type="button" class="btn-tool btn-tool-xs" data-conf-img="${escHtml(q.image_rel)}" data-conf-imgtitle="${escHtml(q.cid)} · ${escHtml(q.exams[0] || "")}" title="Xem ảnh gốc">${uiIcon("image")}</button>
           </div>
         </div>
@@ -3118,10 +3148,7 @@
     });
     container.querySelectorAll("[data-conf-bm]").forEach(btn => {
       btn.addEventListener("click", () => {
-        const cid = btn.dataset.confBm;
-        if (progress.bookmarks[cid]) delete progress.bookmarks[cid];
-        else progress.bookmarks[cid] = true;
-        saveProgress();
+        toggleBookmark(btn.dataset.confBm);
         onRerender();
       });
     });
@@ -3453,7 +3480,7 @@
               ${hideAll ? `<button class="btn-tool" data-reveal="${q.cid}">${showAns ? "Ẩn đáp án" : "Hiện đáp án"}</button>` : ""}
               <button class="btn-tool ${bOpen ? "active" : ""}" data-tr-bank="${escHtml(bKey)}">${TRANSLATE_SVG}<span>${bLoading ? "Đang dịch..." : bOpen ? "Đã dịch VI" : "Dịch VI"}</span></button>
               <button class="btn-tool" data-copy-cid="${q.cid}">${uiIcon("copy")}<span>Copy</span></button>
-              <button class="btn-tool ${isBm ? "active" : ""}" data-bm="${q.cid}">${uiIcon("bookmark")}<span>${isBm ? "Đã lưu" : "Lưu"}</span></button>
+              <button class="btn-tool btn-bm ${isBm ? "active is-saved" : ""}" data-bm="${q.cid}" aria-pressed="${isBm ? "true" : "false"}" title="${isBm ? "Đã lưu — Bấm để bỏ lưu" : "Lưu câu này"}">${uiIcon("bookmark")}<span>${isBm ? "Đã lưu" : "Lưu"}</span></button>
               <button class="btn-tool" data-img="${escHtml(q.image_rel)}" data-imgtitle="${escHtml(q.cid)} · ${escHtml(q.exams[0] || "")}">${uiIcon("image")}<span>Ảnh gốc</span></button>
             </div>
           </div>
@@ -3502,10 +3529,7 @@
     });
     $("bankList").querySelectorAll("button[data-bm]").forEach(b => {
       b.addEventListener("click", () => {
-        const cid = b.dataset.bm;
-        if (progress.bookmarks[cid]) delete progress.bookmarks[cid];
-        else progress.bookmarks[cid] = true;
-        saveProgress();
+        toggleBookmark(b.dataset.bm);
         renderBank({ skipSync: true });
       });
     });
@@ -3918,9 +3942,7 @@
   $("btnToggleFlag").addEventListener("click", () => { session.flags[session.index] = !session.flags[session.index]; renderCurrentQuestion(); });
   $("btnToggleBookmark").addEventListener("click", () => {
     const q = session.questions[session.index];
-    if (progress.bookmarks[q.cid]) delete progress.bookmarks[q.cid];
-    else progress.bookmarks[q.cid] = true;
-    saveProgress();
+    toggleBookmark(q.cid);
     renderCurrentQuestion();
   });
   function handleMainTranslateClick(q) {
@@ -4026,9 +4048,7 @@
     e.stopPropagation();
     if (!fc || !fc.queue.length) return;
     const q = fc.queue[fc.idx];
-    if (progress.bookmarks[q.cid]) delete progress.bookmarks[q.cid];
-    else progress.bookmarks[q.cid] = true;
-    saveProgress();
+    toggleBookmark(q.cid);
     renderFlashcard();
   });
   const openFcImg = (e) => {
@@ -4063,9 +4083,7 @@
   $("btnLearnBookmark").addEventListener("click", () => {
     if (!learn || !learn.queue.length) return;
     const q = learn.roundItems[learn.queue[0]].q;
-    if (progress.bookmarks[q.cid]) delete progress.bookmarks[q.cid];
-    else progress.bookmarks[q.cid] = true;
-    saveProgress();
+    toggleBookmark(q.cid);
     renderLearnQuestion();
   });
   $("btnLearnImage").addEventListener("click", () => {
@@ -4838,8 +4856,6 @@
       }
       if (btnIdx === 1) {
         $("btnFcBookmark").click();
-        const savedNow = !!progress.bookmarks[fc.queue[fc.idx]?.cid];
-        showToast(savedNow ? "Đã lưu thẻ ★" : "Đã bỏ lưu thẻ");
         gpRumble("tick");
         return;
       }
@@ -4867,8 +4883,6 @@
       }
       if (btnIdx === 1) {
         $("btnLearnBookmark").click();
-        const curQ = learn.roundItems[learn.queue[0]]?.q;
-        showToast(curQ && progress.bookmarks[curQ.cid] ? "Đã lưu câu hỏi ★" : "Đã bỏ lưu câu hỏi");
         gpRumble("tick");
         return;
       }
@@ -4911,8 +4925,6 @@
       if (btnIdx === 10) { showView("home"); clearGpFocus(); gpRumble("tick"); return; }
       if (btnIdx === 1) {
         $("btnToggleBookmark").click();
-        const curQ = session.questions[session.index];
-        showToast(curQ && progress.bookmarks[curQ.cid] ? "Đã lưu câu hỏi ★" : "Đã bỏ lưu câu hỏi");
         gpRumble("tick");
         return;
       }
@@ -4960,7 +4972,7 @@
       // B: Bookmark focused card in Study Bank, else back to Home
       const card = gpFocusEl && gpFocusEl.isConnected ? gpFocusEl.closest(".bank-card") : null;
       const bmBtn = card ? card.querySelector("button[data-bm]") : null;
-      if (bmBtn) { bmBtn.click(); gpRumble("tick"); showToast("Đã cập nhật lưu câu hỏi"); return; }
+      if (bmBtn) { bmBtn.click(); gpRumble("tick"); return; }
       if (v !== "home") { showView("home"); clearGpFocus(); gpRumble("tick"); }
       return;
     }

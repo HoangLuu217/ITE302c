@@ -1210,6 +1210,20 @@ html[data-theme="dark"] .glass-slider-lens::after {
 }
 .btn-tool:hover { background: var(--glass-bg-hover); border-color: var(--border-strong); }
 .btn-tool.active { background: var(--glass-pill-bg); color: var(--glass-pill-fg); border-color: var(--glass-pill-border); box-shadow: var(--glass-pill-shadow); font-weight: 700; }
+.btn-tool.btn-bm .ui-ic { opacity: 0.62; filter: grayscale(0.45); transition: opacity 0.14s ease, filter 0.14s ease, transform 0.14s ease; }
+.btn-tool.btn-bm:hover .ui-ic { opacity: 0.92; filter: none; }
+.btn-tool.btn-bm.is-saved {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-color: var(--warn);
+  box-shadow: 0 0 0 1px var(--warn-border), var(--glass-specular-sm);
+  font-weight: 800;
+}
+.btn-tool.btn-bm.is-saved .ui-ic {
+  opacity: 1;
+  filter: none;
+  transform: scale(1.06);
+}
 .ui-svg-ic { flex-shrink: 0; display: inline-block; vertical-align: middle; }
 
 .q-text {
@@ -1686,7 +1700,7 @@ body.fc-focus-mode .fc-actions-bar {
   bottom: 1.4rem;
   left: 50%;
   transform: translateX(-50%) translateY(16px);
-  z-index: 200;
+  z-index: 900;
   background: var(--glass-solid);
   backdrop-filter: var(--blur);
   border: 1px solid var(--border-strong);
