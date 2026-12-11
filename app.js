@@ -290,9 +290,9 @@
   let fc = null;          // 3D Flashcard session
   let learn = null;       // Smart Learn adaptive session
   let fcFrontMode = "image"; // Default "image" (Ảnh gốc), or "text" (Chữ để copy)
-  let bankState = { page: 1, perPage: 25, revealed: {}, search: "", topic: "all", choose: "all", hideAnswers: false, focusIdx: 0 };
-  let confState = { tier: "all", search: "", hideAnswers: false, revealed: {}, expandedOpts: {}, modalGroupId: null, modalFocusCid: null, focusIdx: 0 };
-  let resultState = { filter: "all", focusIdx: 0 };
+  let bankState = { page: 1, perPage: 25, revealed: {}, search: "", topic: "all", choose: "all", hideAnswers: false };
+  let confState = { tier: "all", search: "", hideAnswers: false, revealed: {}, expandedOpts: {}, modalGroupId: null, modalFocusCid: null };
+  let resultState = { filter: "all" };
   let cmdState = { open: false, unlockedInExam: false, results: [], selectedIdx: 0 };
   let isApplyingRoute = false;
   let mobileDrawerOpen = false;
@@ -1022,13 +1022,20 @@
   let fcFocusMode = false;
   let fcEnteredFullscreen = false;
 
-  const FOCUS_FIT_VIEWS = new Set(["learn", "quiz", "confusing", "bank", "result"]);
+  const EXPANDABLE_VIEWS = new Set(["quiz", "learn", "flashcard"]);
+  const FOCUS_FIT_VIEWS = new Set(["learn", "quiz"]);
+
+  function isExpandableView(viewName = activeViewName()) {
+    return EXPANDABLE_VIEWS.has(viewName);
+  }
 
   function syncFocusModeViewClasses(viewName = activeViewName()) {
+    const canExpand = isExpandableView(viewName);
+    const effectiveFocus = appFocusMode && canExpand;
     const isFc = viewName === "flashcard";
-    const fcActive = appFocusMode && isFc;
-    const pageActive = appFocusMode && !isFc;
-    const fitActive = appFocusMode && FOCUS_FIT_VIEWS.has(viewName);
+    const fcActive = effectiveFocus && isFc;
+    const pageActive = effectiveFocus && !isFc;
+    const fitActive = effectiveFocus && FOCUS_FIT_VIEWS.has(viewName);
     fcFocusMode = fcActive;
 
     document.documentElement.classList.toggle("fc-focus-mode", fcActive);
@@ -1038,15 +1045,20 @@
     document.documentElement.classList.toggle("focus-fit-mode", fitActive);
     document.body.classList.toggle("focus-fit-mode", fitActive);
 
+    const globalBtn = $("btnGlobalExpand");
+    if (globalBtn) globalBtn.style.display = canExpand ? "" : "none";
+    const drawerBtn = $("btnDrawerExpand");
+    if (drawerBtn) drawerBtn.style.display = canExpand ? "" : "none";
+
     document.querySelectorAll("[data-expand-toggle]").forEach(btn => {
-      btn.classList.toggle("active", appFocusMode);
-      btn.setAttribute("aria-pressed", appFocusMode ? "true" : "false");
+      btn.classList.toggle("active", effectiveFocus);
+      btn.setAttribute("aria-pressed", effectiveFocus ? "true" : "false");
       if (btn.dataset.expandIconOnly === "1") {
-        btn.innerHTML = appFocusMode ? COLLAPSE_SVG : EXPAND_SVG;
-        btn.title = appFocusMode ? "Thu gọn (Phím F / Esc)" : "Mở rộng toàn màn hình (Phím F / Esc)";
-        btn.setAttribute("aria-label", appFocusMode ? "Thu gọn" : "Mở rộng toàn màn hình");
+        btn.innerHTML = effectiveFocus ? COLLAPSE_SVG : EXPAND_SVG;
+        btn.title = effectiveFocus ? "Thu gọn (Phím F / Esc)" : "Mở rộng toàn màn hình (Phím F / Esc)";
+        btn.setAttribute("aria-label", effectiveFocus ? "Thu gọn" : "Mở rộng toàn màn hình");
       } else {
-        btn.innerHTML = appFocusMode
+        btn.innerHTML = effectiveFocus
           ? `${COLLAPSE_SVG}<span>Thu gọn</span>`
           : `${EXPAND_SVG}<span>Mở rộng</span>`;
       }
@@ -1054,21 +1066,9 @@
   }
 
   function setAppFocusMode(enabled, { syncFullscreen = true } = {}) {
-    const wasFocus = appFocusMode;
-    appFocusMode = !!enabled;
     const curView = activeViewName();
-    if (curView === "bank") {
-      if (appFocusMode && !wasFocus) {
-        bankState.focusIdx = Math.max(0, (bankState.page - 1) * bankState.perPage);
-      } else if (!appFocusMode && wasFocus) {
-        bankState.page = Math.floor(bankState.focusIdx / bankState.perPage) + 1;
-      }
-    }
+    appFocusMode = !!enabled && isExpandableView(curView);
     syncFocusModeViewClasses(curView);
-
-    if (curView === "confusing") renderConfusing({ skipSync: true });
-    else if (curView === "bank") renderBank({ skipSync: true });
-    else if (curView === "result" && session) renderReviewList(resultState.filter);
 
     if (syncFullscreen) {
       if (appFocusMode) {
@@ -1112,7 +1112,11 @@
     document.querySelectorAll(".nav-tab, .drawer-nav-item, .dock-tab").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.view === name);
     });
-    syncFocusModeViewClasses(name);
+    if (appFocusMode && !isExpandableView(name)) {
+      setAppFocusMode(false);
+    } else {
+      syncFocusModeViewClasses(name);
+    }
     syncNavSliders({ instant: false });
 
     if (name === "home") renderHome();
@@ -2183,7 +2187,6 @@
   }
 
   function renderReviewList(filter) {
-    if (filter !== resultState.filter) resultState.focusIdx = 0;
     resultState.filter = filter;
     document.querySelectorAll("#reviewFilterPills .pill").forEach(p => {
       p.classList.toggle("active", p.dataset.rfilter === filter);
@@ -2199,30 +2202,12 @@
       return it.status === filter;
     });
 
-    const focusNav = $("resultFocusNav");
     if (items.length === 0) {
       $("reviewList").innerHTML = `<div class="empty-state">Không có câu hỏi nào khớp bộ lọc này.</div>`;
-      if (focusNav) focusNav.style.display = "none";
       return;
     }
 
-    const isFocusDeck = appFocusMode && activeViewName() === "result";
-    let displayItems = items;
-    if (isFocusDeck) {
-      if (resultState.focusIdx >= items.length) resultState.focusIdx = items.length - 1;
-      if (resultState.focusIdx < 0) resultState.focusIdx = 0;
-      displayItems = [items[resultState.focusIdx]];
-      if (focusNav) {
-        focusNav.style.display = "flex";
-        $("resultFocusCounter").textContent = `Câu ${resultState.focusIdx + 1} / ${items.length}`;
-        $("btnResultPrevQ").disabled = resultState.focusIdx === 0;
-        $("btnResultNextQ").disabled = resultState.focusIdx >= items.length - 1;
-      }
-    } else if (focusNav) {
-      focusNav.style.display = "none";
-    }
-
-    $("reviewList").innerHTML = displayItems.map(({ q, i, userAns, status }) => {
+    $("reviewList").innerHTML = items.map(({ q, i, userAns, status }) => {
       const ansSet = new Set(q.answer.split(""));
       const userSet = new Set(userAns.split(""));
       const statusLabel = status === "correct"
@@ -3274,36 +3259,13 @@
       `;
     }
 
-    const confFocusNav = $("confFocusNav");
     if (!filtered.length) {
       listEl.innerHTML = `<div class="empty-state">Không tìm thấy nhóm câu dễ nhầm nào khớp với bộ lọc hiện tại.</div>`;
-      if (confFocusNav) confFocusNav.style.display = "none";
       if (!skipSync) syncHash(false);
       return;
     }
 
-    if (scrollGroupId) {
-      const foundIdx = filtered.findIndex(g => g.id === scrollGroupId);
-      if (foundIdx >= 0) confState.focusIdx = foundIdx;
-    }
-
-    const isConfFocus = appFocusMode && activeViewName() === "confusing";
-    let displayGroups = filtered;
-    if (isConfFocus) {
-      if (confState.focusIdx >= filtered.length) confState.focusIdx = filtered.length - 1;
-      if (confState.focusIdx < 0) confState.focusIdx = 0;
-      displayGroups = [filtered[confState.focusIdx]];
-      if (confFocusNav) {
-        confFocusNav.style.display = "flex";
-        $("confFocusCounter").textContent = `Nhóm ${confState.focusIdx + 1} / ${filtered.length} · ${displayGroups[0].id}`;
-        $("btnConfPrevGroup").disabled = confState.focusIdx === 0;
-        $("btnConfNextGroup").disabled = confState.focusIdx >= filtered.length - 1;
-      }
-    } else if (confFocusNav) {
-      confFocusNav.style.display = "none";
-    }
-
-    listEl.innerHTML = displayGroups.map(g => {
+    listEl.innerHTML = filtered.map(g => {
       const gMastered = g.items.filter(it => progress.mastered[it.cid]).length;
       const gTotal = g.items.length;
       const isRevealed = !confState.hideAnswers || !!confState.revealed[g.id];
@@ -3472,24 +3434,8 @@
     const totalPages = Math.max(1, Math.ceil(total / bankState.perPage));
     if (bankState.page > totalPages) bankState.page = 1;
 
-    const isBankFocus = appFocusMode && activeViewName() === "bank";
-    const bankFocusNav = $("bankFocusNav");
-    let start = (bankState.page - 1) * bankState.perPage;
-    let slice = filtered.slice(start, start + bankState.perPage);
-    if (isBankFocus && total > 0) {
-      if (bankState.focusIdx >= total) bankState.focusIdx = total - 1;
-      if (bankState.focusIdx < 0) bankState.focusIdx = 0;
-      start = bankState.focusIdx;
-      slice = [filtered[bankState.focusIdx]];
-      if (bankFocusNav) {
-        bankFocusNav.style.display = "flex";
-        $("bankFocusCounter").textContent = `Câu ${bankState.focusIdx + 1} / ${total} · ${slice[0].cid}`;
-        $("btnBankPrevQ").disabled = bankState.focusIdx === 0;
-        $("btnBankNextQ").disabled = bankState.focusIdx >= total - 1;
-      }
-    } else if (bankFocusNav) {
-      bankFocusNav.style.display = "none";
-    }
+    const start = (bankState.page - 1) * bankState.perPage;
+    const slice = filtered.slice(start, start + bankState.perPage);
     const hideAll = bankState.hideAnswers;
 
     $("bankCountLabel").textContent = `Tìm thấy ${total} / ${DATA.unique_questions.length} câu hỏi (Trang ${bankState.page}/${totalPages})`;
@@ -4187,40 +4133,6 @@
     cmdTimer = setTimeout(() => { cmdState.selectedIdx = 0; renderCmdResults(); }, 80);
   });
 
-  if ($("btnConfPrevGroup")) {
-    $("btnConfPrevGroup").addEventListener("click", () => {
-      if (confState.focusIdx > 0) { confState.focusIdx--; renderConfusing({ skipSync: true }); }
-    });
-  }
-  if ($("btnConfNextGroup")) {
-    $("btnConfNextGroup").addEventListener("click", () => {
-      const total = getFilteredConfusingGroups().length;
-      if (confState.focusIdx < total - 1) { confState.focusIdx++; renderConfusing({ skipSync: true }); }
-    });
-  }
-  if ($("btnBankPrevQ")) {
-    $("btnBankPrevQ").addEventListener("click", () => {
-      if (bankState.focusIdx > 0) { bankState.focusIdx--; renderBank({ skipSync: true }); }
-    });
-  }
-  if ($("btnBankNextQ")) {
-    $("btnBankNextQ").addEventListener("click", () => {
-      const total = getFilteredBankQuestions().length;
-      if (bankState.focusIdx < total - 1) { bankState.focusIdx++; renderBank({ skipSync: true }); }
-    });
-  }
-  if ($("btnResultPrevQ")) {
-    $("btnResultPrevQ").addEventListener("click", () => {
-      if (resultState.focusIdx > 0) { resultState.focusIdx--; renderReviewList(resultState.filter); }
-    });
-  }
-  if ($("btnResultNextQ")) {
-    $("btnResultNextQ").addEventListener("click", () => {
-      resultState.focusIdx++;
-      renderReviewList(resultState.filter);
-    });
-  }
-
   // Review, Bank, History Controls
   document.querySelectorAll("#reviewFilterPills .pill").forEach(btn => {
     btn.addEventListener("click", () => renderReviewList(btn.dataset.rfilter));
@@ -4317,7 +4229,7 @@
       setAppFocusMode(false);
       return;
     }
-    if (key === "f" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (key === "f" && !e.ctrlKey && !e.metaKey && !e.altKey && isExpandableView(view)) {
       e.preventDefault();
       setAppFocusMode(!appFocusMode);
       return;
@@ -4388,20 +4300,6 @@
         $("btnLearnTranslate").click();
       }
       return;
-    }
-
-    if (appFocusMode && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
-      const delta = e.key === "ArrowRight" ? 1 : -1;
-      if (view === "confusing") {
-        e.preventDefault();
-        (delta > 0 ? $("btnConfNextGroup") : $("btnConfPrevGroup"))?.click();
-      } else if (view === "bank") {
-        e.preventDefault();
-        (delta > 0 ? $("btnBankNextQ") : $("btnBankPrevQ"))?.click();
-      } else if (view === "result") {
-        e.preventDefault();
-        (delta > 0 ? $("btnResultNextQ") : $("btnResultPrevQ"))?.click();
-      }
     }
   });
 
@@ -5086,15 +4984,8 @@
     }
 
     // 11. HOME / BANK / RESULT / HISTORY
-    if (btnIdx === 11) {
-      setAppFocusMode(!appFocusMode);
-      gpRumble("tick");
-      updateGpHud(true);
-      return;
-    }
     if (btnIdx === 8) { $("btnTheme").click(); gpRumble("tick"); return; }
     if (btnIdx === 10) {
-      if (appFocusMode) { setAppFocusMode(false); gpRumble("tick"); updateGpHud(true); return; }
       if (v !== "home") { showView("home"); clearGpFocus(); gpRumble("tick"); }
       return;
     }

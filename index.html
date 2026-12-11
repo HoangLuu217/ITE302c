@@ -43,7 +43,7 @@
   <link rel="apple-touch-icon-precomposed" sizes="180x180" href="icons/apple-touch-icon.png?v=3" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=3" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3" />
-  <link rel="stylesheet" href="styles.css?v=27" />
+  <link rel="stylesheet" href="styles.css?v=28" />
 </head>
 <body>
   <!-- ==================== GLOBAL LIQUID GLASS TOPBAR ==================== -->
@@ -83,7 +83,7 @@
           <span class="cmd-label">Tìm</span>
           <span class="kbd">Ctrl+K</span>
         </button>
-        <button class="icon-btn" id="btnGlobalExpand" data-expand-toggle="1" data-expand-icon-only="1" title="Mở rộng toàn màn hình (Phím F / Esc)" aria-label="Mở rộng toàn màn hình" aria-pressed="false">
+        <button class="icon-btn" id="btnGlobalExpand" data-expand-toggle="1" data-expand-icon-only="1" style="display:none;" title="Mở rộng toàn màn hình (Phím F / Esc)" aria-label="Mở rộng toàn màn hình" aria-pressed="false">
           <svg class="ui-svg-ic" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
         </button>
         <button class="icon-btn" id="btnTheme" title="Đổi Đen / Trắng">
@@ -140,7 +140,7 @@
 
     <div class="mobile-drawer-foot">
       <button class="btn btn-secondary btn-sm" id="btnDrawerCmd" style="flex:1;"><img class="ui-ic ui-ic-sm" src="icons/ui/search.png?v=2" alt="" /><span>Tìm 404 câu</span></button>
-      <button class="btn btn-outline btn-sm" id="btnDrawerExpand" data-expand-toggle="1" title="Mở rộng toàn màn hình"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
+      <button class="btn btn-outline btn-sm" id="btnDrawerExpand" data-expand-toggle="1" style="display:none;" title="Mở rộng toàn màn hình"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
       <button class="btn btn-outline btn-sm" id="btnDrawerTheme"><img class="ui-ic ui-ic-sm" src="icons/ui/theme.png?v=2" alt="" /><span id="drawerThemeLabel">Sáng</span></button>
     </div>
   </aside>
@@ -152,10 +152,7 @@
 
       <div class="hero-card">
         <div class="hero-content">
-          <div class="hero-head-row">
-            <h1>Luyện thi ITE302c</h1>
-            <button class="btn btn-ghost btn-xs" id="btnHomeExpand" data-expand-toggle="1" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
-          </div>
+          <h1>Luyện thi ITE302c</h1>
           <div class="hero-cta">
             <button class="btn btn-primary btn-lg" id="btnRandomMock"><img class="ui-ic" src="icons/ui/exam.png?v=2" alt="" /><span>Thi thử 60'</span></button>
             <button class="btn btn-secondary btn-lg" id="btnStartLearnQuick"><img class="ui-ic" src="icons/ui/learn.png?v=2" alt="" /><span>Learn</span></button>
@@ -599,22 +596,14 @@
 
       <div class="review-controls">
         <h3>Chi tiết từng câu</h3>
-        <div class="review-controls-right">
-          <div class="filter-pills" id="reviewFilterPills">
-            <button class="pill active" data-rfilter="all">Tất cả</button>
-            <button class="pill" data-rfilter="wrong">Câu sai</button>
-            <button class="pill" data-rfilter="correct">Câu đúng</button>
-            <button class="pill" data-rfilter="unanswered">Chưa làm</button>
-          </div>
-          <button class="btn btn-outline btn-sm" id="btnResultExpand" data-expand-toggle="1" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
+        <div class="filter-pills" id="reviewFilterPills">
+          <button class="pill active" data-rfilter="all">Tất cả</button>
+          <button class="pill" data-rfilter="wrong">Câu sai</button>
+          <button class="pill" data-rfilter="correct">Câu đúng</button>
+          <button class="pill" data-rfilter="unanswered">Chưa làm</button>
         </div>
       </div>
       <div class="review-list" id="reviewList"></div>
-      <div class="focus-deck-nav" id="resultFocusNav" style="display:none;">
-        <button type="button" class="btn btn-secondary btn-xs" id="btnResultPrevQ">← Câu trước</button>
-        <span class="focus-deck-counter" id="resultFocusCounter">Câu 1 / 1</span>
-        <button type="button" class="btn btn-primary btn-xs" id="btnResultNextQ">Câu sau →</button>
-      </div>
     </section>
 
     <!-- ==================== VIEW: CONFUSING PAIRS ==================== -->
@@ -629,7 +618,6 @@
           <button class="btn btn-primary btn-sm" id="btnConfQuiz"><img class="ui-ic ui-ic-sm" src="icons/ui/exam.png?v=2" alt="" /><span>Luyện phản xạ</span></button>
           <button class="btn btn-secondary btn-sm" id="btnConfLearn"><img class="ui-ic ui-ic-sm" src="icons/ui/learn.png?v=2" alt="" /><span>Learn</span></button>
           <button class="btn btn-outline btn-sm" id="btnConfFc"><img class="ui-ic ui-ic-sm" src="icons/ui/flashcard.png?v=2" alt="" /><span>Flashcard</span></button>
-          <button class="btn btn-outline btn-sm" id="btnConfExpand" data-expand-toggle="1" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
         </div>
       </div>
 
@@ -651,11 +639,6 @@
 
       <div class="conf-summary-bar" id="confSummaryBar"></div>
       <div class="conf-groups-list" id="confGroupsList"></div>
-      <div class="focus-deck-nav" id="confFocusNav" style="display:none;">
-        <button type="button" class="btn btn-secondary btn-xs" id="btnConfPrevGroup">← Nhóm trước</button>
-        <span class="focus-deck-counter" id="confFocusCounter">Nhóm 1 / 23</span>
-        <button type="button" class="btn btn-primary btn-xs" id="btnConfNextGroup">Nhóm sau →</button>
-      </div>
     </section>
 
     <!-- ==================== VIEW: STUDY BANK ==================== -->
@@ -665,7 +648,6 @@
         <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
           <button class="btn btn-primary btn-sm" id="btnQuizFromFilter"><img class="ui-ic ui-ic-sm" src="icons/ui/exam.png?v=2" alt="" /><span>Luyện bộ lọc</span></button>
           <button class="btn btn-secondary btn-sm" id="btnLearnFromFilter"><img class="ui-ic ui-ic-sm" src="icons/ui/learn.png?v=2" alt="" /><span>Learn bộ lọc</span></button>
-          <button class="btn btn-outline btn-sm" id="btnBankExpand" data-expand-toggle="1" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
         </div>
       </div>
 
@@ -709,21 +691,13 @@
 
       <div class="bank-list" id="bankList"></div>
       <div class="pagination center" id="bankPaginationBottom"></div>
-      <div class="focus-deck-nav" id="bankFocusNav" style="display:none;">
-        <button type="button" class="btn btn-secondary btn-xs" id="btnBankPrevQ">← Câu trước</button>
-        <span class="focus-deck-counter" id="bankFocusCounter">Câu 1 / 404</span>
-        <button type="button" class="btn btn-primary btn-xs" id="btnBankNextQ">Câu sau →</button>
-      </div>
     </section>
 
     <!-- ==================== VIEW: HISTORY ==================== -->
     <section id="view-history" class="view">
       <div class="section-header">
         <h2><img class="ui-ic ui-ic-md" src="icons/ui/history.png?v=2" alt="" /><span>Lịch sử</span></h2>
-        <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
-          <button class="btn btn-outline btn-sm" id="btnHistoryExpand" data-expand-toggle="1" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
-          <button class="btn btn-danger-outline btn-sm" id="btnResetProgress">Xóa tiến độ</button>
-        </div>
+        <button class="btn btn-danger-outline btn-sm" id="btnResetProgress">Xóa tiến độ</button>
       </div>
       <div id="historyList" class="history-list"></div>
     </section>
@@ -1038,6 +1012,6 @@
 
   <script src="quiz_data.js"></script>
   <script src="confusing_data.js?v=1"></script>
-  <script src="app.js?v=22"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>
