@@ -43,7 +43,7 @@
   <link rel="apple-touch-icon-precomposed" sizes="180x180" href="icons/apple-touch-icon.png?v=3" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=3" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3" />
-  <link rel="stylesheet" href="styles.css?v=26" />
+  <link rel="stylesheet" href="styles.css?v=27" />
 </head>
 <body>
   <!-- ==================== GLOBAL LIQUID GLASS TOPBAR ==================== -->
@@ -152,7 +152,10 @@
 
       <div class="hero-card">
         <div class="hero-content">
-          <h1>Luyện thi ITE302c</h1>
+          <div class="hero-head-row">
+            <h1>Luyện thi ITE302c</h1>
+            <button class="btn btn-ghost btn-xs" id="btnHomeExpand" data-expand-toggle="1" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
+          </div>
           <div class="hero-cta">
             <button class="btn btn-primary btn-lg" id="btnRandomMock"><img class="ui-ic" src="icons/ui/exam.png?v=2" alt="" /><span>Thi thử 60'</span></button>
             <button class="btn btn-secondary btn-lg" id="btnStartLearnQuick"><img class="ui-ic" src="icons/ui/learn.png?v=2" alt="" /><span>Learn</span></button>
@@ -234,10 +237,7 @@
             <input type="checkbox" id="optShuffleOpt" />
             <span>Xáo trộn đáp án</span>
           </label>
-          <div style="margin-left:auto; display:flex; gap:0.4rem; flex-wrap:wrap;">
-            <button class="btn btn-ghost btn-sm" id="btnPracticeAll"><img class="ui-ic ui-ic-sm" src="icons/ui/book.png?v=2" alt="" /><span>Luyện 404 câu</span></button>
-            <button class="btn btn-ghost btn-sm" id="btnHomeExpand" data-expand-toggle="1" title="Mở rộng toàn màn hình (Phím F / Esc)"><svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mở rộng</span></button>
-          </div>
+          <button class="btn btn-ghost btn-sm" id="btnPracticeAll" style="margin-left:auto;"><img class="ui-ic ui-ic-sm" src="icons/ui/book.png?v=2" alt="" /><span>Luyện 404 câu</span></button>
         </div>
       </div>
 
@@ -575,13 +575,13 @@
           </div>
 
           <div class="explanation-box" id="learnExpBox" style="display:none;">
-            <div class="exp-header" id="learnExpHeader"></div>
+            <div class="learn-exp-head-row">
+              <div class="exp-header" id="learnExpHeader"></div>
+              <button class="btn btn-primary btn-sm" id="btnLearnContinue">Tiếp tục →</button>
+            </div>
             <div class="exp-body" id="learnExpBody"></div>
             <div class="conf-callout" id="learnConfusingCallout" style="display:none;"></div>
             <div class="exp-appearances" id="learnExpAppear"></div>
-            <div style="margin-top:0.85rem; display:flex; justify-content:flex-end;">
-              <button class="btn btn-primary" id="btnLearnContinue">Tiếp tục →</button>
-            </div>
           </div>
         </div>
 
@@ -610,6 +610,11 @@
         </div>
       </div>
       <div class="review-list" id="reviewList"></div>
+      <div class="focus-deck-nav" id="resultFocusNav" style="display:none;">
+        <button type="button" class="btn btn-secondary btn-xs" id="btnResultPrevQ">← Câu trước</button>
+        <span class="focus-deck-counter" id="resultFocusCounter">Câu 1 / 1</span>
+        <button type="button" class="btn btn-primary btn-xs" id="btnResultNextQ">Câu sau →</button>
+      </div>
     </section>
 
     <!-- ==================== VIEW: CONFUSING PAIRS ==================== -->
@@ -646,6 +651,11 @@
 
       <div class="conf-summary-bar" id="confSummaryBar"></div>
       <div class="conf-groups-list" id="confGroupsList"></div>
+      <div class="focus-deck-nav" id="confFocusNav" style="display:none;">
+        <button type="button" class="btn btn-secondary btn-xs" id="btnConfPrevGroup">← Nhóm trước</button>
+        <span class="focus-deck-counter" id="confFocusCounter">Nhóm 1 / 23</span>
+        <button type="button" class="btn btn-primary btn-xs" id="btnConfNextGroup">Nhóm sau →</button>
+      </div>
     </section>
 
     <!-- ==================== VIEW: STUDY BANK ==================== -->
@@ -699,6 +709,11 @@
 
       <div class="bank-list" id="bankList"></div>
       <div class="pagination center" id="bankPaginationBottom"></div>
+      <div class="focus-deck-nav" id="bankFocusNav" style="display:none;">
+        <button type="button" class="btn btn-secondary btn-xs" id="btnBankPrevQ">← Câu trước</button>
+        <span class="focus-deck-counter" id="bankFocusCounter">Câu 1 / 404</span>
+        <button type="button" class="btn btn-primary btn-xs" id="btnBankNextQ">Câu sau →</button>
+      </div>
     </section>
 
     <!-- ==================== VIEW: HISTORY ==================== -->
@@ -1019,16 +1034,10 @@
     </nav>
   </div>
 
-  <!-- ==================== FLOATING COLLAPSE PILL (PAGE FOCUS MODE) ==================== -->
-  <button type="button" class="floating-collapse-btn" id="floatingCollapseBtn" data-expand-toggle="1" title="Thu gọn về giao diện thường (Phím F / Esc)" aria-label="Thu gọn">
-    <svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-    <span>Thu gọn</span>
-  </button>
-
   <div class="copy-toast" id="copyToast" role="status" aria-live="polite"></div>
 
   <script src="quiz_data.js"></script>
   <script src="confusing_data.js?v=1"></script>
-  <script src="app.js?v=20"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>
