@@ -11,7 +11,7 @@
   const SESSIONS_KEY = "ite302c_sessions_v2";
   const FC_DECKS_KEY = "ite302c_fc_decks_v1";
   const THEME_KEY = "ite302c_eos_theme_v2";
-  const VI_CACHE_KEY = "ite302c_vi_cache_v1";
+  const LEGACY_VI_CACHE_KEY = "ite302c_vi_cache_v1";
   const VI_AUTO_KEY = "ite302c_vi_auto_v1";
 
   const CONFUSING_SVG = `<svg class="ui-svg-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>`;
@@ -111,36 +111,18 @@
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (e) {}
   }
 
-  // ==================== EN -> VI TRANSLATION API + PERSISTENT CACHE ====================
-  function loadViCache() {
-    try {
-      const raw = localStorage.getItem(VI_CACHE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object") return parsed;
-      }
-    } catch (e) {}
-    return {};
-  }
+  // ==================== PRE-SAVED AI EN -> VI TRANSLATIONS (translations_vi.json / .js) ====================
+  // Clear legacy Google Translate localStorage cache so users always see accurate AI translations
+  try { localStorage.removeItem(LEGACY_VI_CACHE_KEY); } catch (e) {}
 
-  let viCache = loadViCache();
+  let viDict = (window.ITE302C_VI && typeof window.ITE302C_VI === "object")
+    ? (window.ITE302C_VI.translations || window.ITE302C_VI)
+    : {};
+  let viJsonPromise = null;
   let viAutoTranslate = localStorage.getItem(VI_AUTO_KEY) === "1";
   const viPending = new Map();
   const viErrors = new Set();
   const viCardOpen = new Set();
-
-  function saveViCache() {
-    try {
-      localStorage.setItem(VI_CACHE_KEY, JSON.stringify(viCache));
-    } catch (e) {
-      // If localStorage is full, prune oldest half of cached entries and retry once
-      try {
-        const keys = Object.keys(viCache);
-        keys.slice(0, Math.floor(keys.length / 2)).forEach(k => delete viCache[k]);
-        localStorage.setItem(VI_CACHE_KEY, JSON.stringify(viCache));
-      } catch (e2) {}
-    }
-  }
 
   function cleanForTranslate(s) {
     return String(s ?? "").replace(/\s*\r?\n\s*/g, " ").replace(/\s{2,}/g, " ").trim();
@@ -151,7 +133,7 @@
   }
 
   function getCachedVi(q) {
-    const entry = viCache[viKeyOf(q)];
+    const entry = viDict[viKeyOf(q)];
     if (!entry || !entry.q || !entry.opts) return null;
     for (const rawOpt of Object.values(q.options)) {
       const clean = cleanForTranslate(rawOpt);
@@ -165,46 +147,24 @@
     return entry.opts[cleanForTranslate(rawOpt)] || "";
   }
 
-  async function fetchGtxTranslate(text) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 9000);
-    try {
-      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t&q=${encodeURIComponent(text)}`;
-      const res = await fetch(url, { signal: ctrl.signal });
-      if (!res.ok) throw new Error(`GTX HTTP ${res.status}`);
-      const data = await res.json();
-      if (!Array.isArray(data) || !Array.isArray(data[0])) throw new Error("Invalid GTX payload");
-      const out = data[0].map(seg => (seg && seg[0] ? seg[0] : "")).join("").trim();
-      if (!out) throw new Error("Empty GTX output");
-      return out;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  async function fetchMyMemoryTranslate(text) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 9000);
-    try {
-      const url = `https://api.mymemory.translated.net/get?langpair=en|vi&q=${encodeURIComponent(text)}`;
-      const res = await fetch(url, { signal: ctrl.signal });
-      if (!res.ok) throw new Error(`MyMemory HTTP ${res.status}`);
-      const data = await res.json();
-      const out = data?.responseData?.translatedText;
-      if (!out || Number(data?.responseStatus) !== 200) throw new Error("Invalid MyMemory payload");
-      return String(out).trim();
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  async function translateSingleText(text) {
-    if (!text) return "";
-    try {
-      return await fetchGtxTranslate(text);
-    } catch (e) {
-      return await fetchMyMemoryTranslate(text);
-    }
+  function ensureViJsonLoaded() {
+    if (viDict && Object.keys(viDict).length > 0) return Promise.resolve(viDict);
+    if (viJsonPromise) return viJsonPromise;
+    viJsonPromise = fetch("translations_vi.json")
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then(data => {
+        const map = (data && data.translations && typeof data.translations === "object") ? data.translations : data;
+        if (!map || typeof map !== "object") throw new Error("Invalid translations_vi.json");
+        viDict = map;
+        return viDict;
+      })
+      .finally(() => {
+        viJsonPromise = null;
+      });
+    return viJsonPromise;
   }
 
   function translateQuestionVi(q) {
@@ -214,38 +174,12 @@
     if (viPending.has(key)) return viPending.get(key);
 
     viErrors.delete(key);
-    const qClean = cleanForTranslate(q.question);
-    const uniqueOpts = [];
-    const seen = new Set();
-    Object.values(q.options).forEach(raw => {
-      const c = cleanForTranslate(raw);
-      if (c && !seen.has(c)) { seen.add(c); uniqueOpts.push(c); }
-    });
-    const items = [qClean, ...uniqueOpts];
-
-    const promise = (async () => {
-      let translated = null;
-      // Fast path: single batched Google GTX call using double-newline separator
-      try {
-        const joined = await fetchGtxTranslate(items.join("\n\n"));
-        const parts = joined.split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
-        if (parts.length === items.length) translated = parts;
-      } catch (e) {}
-
-      // Fallback: per-item GTX -> MyMemory
-      if (!translated) {
-        translated = await Promise.all(items.map(translateSingleText));
-      }
-
-      const prevOpts = (viCache[key] && viCache[key].opts) ? { ...viCache[key].opts } : {};
-      uniqueOpts.forEach((orig, idx) => {
-        prevOpts[orig] = translated[idx + 1] || orig;
-      });
-      const entry = { q: translated[0] || qClean, opts: prevOpts };
-      viCache[key] = entry;
-      saveViCache();
-      return entry;
-    })()
+    const promise = ensureViJsonLoaded()
+      .then(() => {
+        const entry = getCachedVi(q);
+        if (!entry) throw new Error(`Missing translation for ${key}`);
+        return entry;
+      })
       .catch(err => {
         viErrors.add(key);
         throw err;
@@ -258,15 +192,9 @@
     return promise;
   }
 
-  let prefetchTimer = null;
   function prefetchViQuestion(q) {
-    if (!viAutoTranslate || !q || getCachedVi(q) || viPending.has(viKeyOf(q))) return;
-    clearTimeout(prefetchTimer);
-    prefetchTimer = setTimeout(() => {
-      if (viAutoTranslate && !getCachedVi(q)) {
-        translateQuestionVi(q).catch(() => {});
-      }
-    }, 260);
+    if (!viAutoTranslate || !q || getCachedVi(q)) return;
+    translateQuestionVi(q).catch(() => {});
   }
 
   function setTranslateBtnState(btn, { active = false, loading = false } = {}) {
@@ -1611,6 +1539,26 @@
     if ($("confusingCountText")) {
       $("confusingCountText").textContent = `${CONFUSING_GROUPS.length} nhóm · ${confusingCidSet.size} câu`;
     }
+    const t1GrpCnt = CONFUSING_GROUPS.filter(g => g.tier === 1).length;
+    const t2GrpCnt = CONFUSING_GROUPS.filter(g => g.tier === 2).length;
+    const drawerConfSpan = document.querySelector('.drawer-nav-item[data-view="confusing"] span');
+    if (drawerConfSpan) drawerConfSpan.textContent = `Dễ nhầm (${CONFUSING_GROUPS.length} nhóm)`;
+    const pillsEl = $("confTierPills");
+    if (pillsEl) {
+      const pAll = pillsEl.querySelector('button[data-ctier="all"]');
+      const p1 = pillsEl.querySelector('button[data-ctier="1"]');
+      const p2 = pillsEl.querySelector('button[data-ctier="2"]');
+      if (pAll) pAll.textContent = `Tất cả (${CONFUSING_GROUPS.length})`;
+      if (p1) p1.textContent = `Mức 1: Khác vài chữ & bẫy chéo (${t1GrpCnt})`;
+      if (p2) p2.textContent = `Mức 2: Cùng khung & chung bộ (${t2GrpCnt})`;
+    }
+    const bankChooseEl = $("bankChoose");
+    if (bankChooseEl) {
+      const optConf = bankChooseEl.querySelector('option[value="confusing"]');
+      const optConf1 = bankChooseEl.querySelector('option[value="confusing1"]');
+      if (optConf) optConf.textContent = `Câu dễ nhầm (${confusingCidSet.size} câu)`;
+      if (optConf1) optConf1.textContent = `Dễ nhầm · Mức 1 (${confusingTier1CidSet.size} câu)`;
+    }
 
     renderExamsGrid();
 
@@ -1875,7 +1823,7 @@
         qViBox.innerHTML = `<span class="vi-tag">VI</span>${escHtml(viEntry.q)}`;
       } else if (viErrors.has(viKey)) {
         qViBox.className = "vi-q-box is-error";
-        qViBox.textContent = "Không thể kết nối API dịch. Bấm lại Dịch VI để thử lại.";
+        qViBox.textContent = "Không tải được bản dịch (translations_vi.json). Bấm lại Dịch VI để thử lại.";
       } else {
         qViBox.className = "vi-q-box is-loading";
         qViBox.textContent = "Đang dịch câu hỏi và đáp án sang tiếng Việt...";
@@ -2230,7 +2178,7 @@
         ? rVi
           ? `<div class="vi-q-box" style="margin:0.45rem 0 0.25rem;"><span class="vi-tag">VI</span>${escHtml(rVi.q)}</div>`
           : viErrors.has(rKey)
-            ? `<div class="vi-q-box is-error" style="margin:0.45rem 0 0.25rem;">Lỗi API dịch. Bấm lại Dịch VI để thử lại.</div>`
+            ? `<div class="vi-q-box is-error" style="margin:0.45rem 0 0.25rem;">Không tải được bản dịch (translations_vi.json). Bấm lại Dịch VI để thử lại.</div>`
             : `<div class="vi-q-box is-loading" style="margin:0.45rem 0 0.25rem;">Đang dịch sang tiếng Việt...</div>`
         : "";
 
@@ -2418,7 +2366,7 @@
           ).join("");
           imgViBox.innerHTML = `<div class="vi-fc-q"><span class="vi-tag">VI</span>${escHtml(fcViEntry.q)}</div><div class="vi-fc-opts">${optRows}</div>`;
         } else if (viErrors.has(fcViKey)) {
-          imgViBox.innerHTML = `<div style="color:var(--err);">Không thể kết nối API dịch. Bấm lại Dịch VI để thử lại.</div>`;
+          imgViBox.innerHTML = `<div style="color:var(--err);">Không tải được bản dịch (translations_vi.json). Bấm lại Dịch VI để thử lại.</div>`;
         } else {
           imgViBox.innerHTML = `<div style="color:var(--text-muted);font-style:italic;">Đang dịch câu hỏi và đáp án sang tiếng Việt...</div>`;
         }
@@ -2438,7 +2386,7 @@
           fcQVi.innerHTML = `<span class="vi-tag">VI</span>${escHtml(fcViEntry.q)}`;
         } else if (viErrors.has(fcViKey)) {
           fcQVi.className = "vi-q-box is-error";
-          fcQVi.textContent = "Không thể kết nối API dịch. Bấm lại Dịch VI để thử lại.";
+          fcQVi.textContent = "Không tải được bản dịch (translations_vi.json). Bấm lại Dịch VI để thử lại.";
         } else {
           fcQVi.className = "vi-q-box is-loading";
           fcQVi.textContent = "Đang dịch câu hỏi và đáp án sang tiếng Việt...";
@@ -2688,7 +2636,7 @@
         lQViBox.innerHTML = `<span class="vi-tag">VI</span>${escHtml(lViEntry.q)}`;
       } else if (viErrors.has(lViKey)) {
         lQViBox.className = "vi-q-box is-error";
-        lQViBox.textContent = "Không thể kết nối API dịch. Bấm lại Dịch VI để thử lại.";
+        lQViBox.textContent = "Không tải được bản dịch (translations_vi.json). Bấm lại Dịch VI để thử lại.";
       } else {
         lQViBox.className = "vi-q-box is-loading";
         lQViBox.textContent = "Đang dịch câu hỏi và đáp án sang tiếng Việt...";
@@ -3083,7 +3031,7 @@
       ? cVi
         ? `<div class="vi-q-box" style="margin:0.45rem 0 0;"><span class="vi-tag">VI</span>${escHtml(cVi.q)}</div>`
         : viErrors.has(cKey)
-          ? `<div class="vi-q-box is-error" style="margin:0.45rem 0 0;">Lỗi API dịch. Bấm lại để thử.</div>`
+          ? `<div class="vi-q-box is-error" style="margin:0.45rem 0 0;">Không tải được bản dịch (translations_vi.json). Bấm lại để thử.</div>`
           : `<div class="vi-q-box is-loading" style="margin:0.45rem 0 0;">Đang dịch sang tiếng Việt...</div>`
       : "";
 
@@ -3489,7 +3437,7 @@
         ? bVi
           ? `<div class="vi-q-box" style="margin:0.45rem 0 0.25rem;"><span class="vi-tag">VI</span>${escHtml(bVi.q)}</div>`
           : viErrors.has(bKey)
-            ? `<div class="vi-q-box is-error" style="margin:0.45rem 0 0.25rem;">Lỗi API dịch. Bấm lại Dịch VI để thử lại.</div>`
+            ? `<div class="vi-q-box is-error" style="margin:0.45rem 0 0.25rem;">Không tải được bản dịch (translations_vi.json). Bấm lại Dịch VI để thử lại.</div>`
             : `<div class="vi-q-box is-loading" style="margin:0.45rem 0 0.25rem;">Đang dịch sang tiếng Việt...</div>`
         : "";
 
