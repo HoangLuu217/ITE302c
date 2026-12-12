@@ -882,6 +882,7 @@ html[data-theme="dark"] .glass-slider-lens::after {
 }
 .exam-score-tag { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-border); }
 .exam-score-tag.fail { background: var(--err-bg); color: var(--err); border-color: var(--err-border); }
+.exam-score-tag.in-progress { background: var(--glass-bg-elev); color: var(--accent, var(--text)); border-color: var(--border); }
 .exam-title { font-weight: 700; font-size: 0.94rem; margin: 0.48rem 0 0.14rem; color: var(--text); letter-spacing: -0.01em; }
 .exam-meta { font-size: 0.75rem; color: var(--text-muted); }
 .exam-progress-wrap { margin-top: 0.5rem; }
@@ -1910,6 +1911,17 @@ body.fc-focus-mode .fc-actions-bar {
 .page-btn.active { background: var(--glass-pill-bg); color: var(--glass-pill-fg); border-color: var(--glass-pill-border); box-shadow: var(--glass-pill-shadow); font-weight: 800; }
 
 .history-list { display: flex; flex-direction: column; gap: 0.7rem; }
+.history-section { display: flex; flex-direction: column; gap: 0.65rem; }
+.history-section + .history-section { margin-top: 0.9rem; }
+.history-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
+}
 .history-card {
   border-radius: var(--radius);
   padding: 0.95rem 1.15rem;
@@ -1917,6 +1929,34 @@ body.fc-focus-mode .fc-actions-bar {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  flex-wrap: wrap;
+}
+.history-fc-main {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.history-fc-bar {
+  margin-top: 0.48rem;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--glass-bg-elev);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  max-width: 340px;
+}
+.history-fc-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent, #3b82f6);
+  transition: width 0.25s ease;
+}
+.history-fc-bar-fill.is-done {
+  background: var(--ok);
+}
+.history-fc-right {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
   flex-wrap: wrap;
 }
 .empty-state {

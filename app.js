@@ -100,10 +100,11 @@
           bookmarks: p.bookmarks || {},
           examBest: p.examBest || {},
           history: p.history || [],
+          fcHistory: (p.fcHistory && typeof p.fcHistory === "object") ? p.fcHistory : {},
         };
       }
     } catch (e) {}
-    return { mastered: {}, mistakes: {}, bookmarks: {}, examBest: {}, history: [] };
+    return { mastered: {}, mistakes: {}, bookmarks: {}, examBest: {}, history: [], fcHistory: {} };
   }
 
   let progress = loadProgress();
@@ -354,6 +355,7 @@
 
   function syncCurrentFcToDeckSaves() {
     if (!fc || !fc.sourceKey) return;
+    recordFcHistoryProgress(fc);
     if (fc.queue.length === 0) {
       if (fcDeckSaves[fc.sourceKey]) {
         delete fcDeckSaves[fc.sourceKey];
@@ -368,7 +370,90 @@
         fcDeckSaves[fc.sourceKey] = snap;
         saveFcDeckSaves();
       }
+    } else if (fc.idx === 0 && fcDeckSaves[fc.sourceKey]) {
+      delete fcDeckSaves[fc.sourceKey];
+      saveFcDeckSaves();
     }
+  }
+
+  function recordFcHistoryProgress(deck, { forceRecord = false } = {}) {
+    if (!deck || !deck.sourceKey) return;
+    const total = (Array.isArray(deck.queue) && deck.queue.length > 0)
+      ? deck.queue.length
+      : (Array.isArray(deck.allCards) ? deck.allCards.length : 0);
+    if (total <= 0) return;
+
+    const key = deck.sourceKey;
+    if (!progress.fcHistory || typeof progress.fcHistory !== "object") {
+      progress.fcHistory = {};
+    }
+    const prev = progress.fcHistory[key] || null;
+    const queueDone = Array.isArray(deck.queue) && deck.queue.length === 0 && Array.isArray(deck.allCards) && deck.allCards.length > 0;
+    const curPos = queueDone ? total : Math.max(1, Math.min((deck.idx || 0) + 1, total));
+    const wrappedBack = !!deck._wrappedBack;
+    if (deck._wrappedBack) deck._wrappedBack = false;
+
+    // Don't record a fresh deck just from landing on card 1 without interacting
+    if (!prev && !forceRecord && !queueDone && (deck.idx || 0) === 0 && !deck.flipped && total > 1) {
+      return;
+    }
+
+    const prevMax = prev ? Math.min(prev.maxPos || 0, total) : 0;
+    let nextMax;
+    let nextCompleted;
+    if (wrappedBack) {
+      nextMax = prev ? Math.max(prevMax, 1) : 1;
+      nextCompleted = !!(prev && prev.completed);
+    } else {
+      nextMax = Math.max(prevMax, curPos);
+      nextCompleted = !!(prev && prev.completed) || queueDone || nextMax >= total;
+    }
+    if (nextCompleted) nextMax = total;
+
+    const now = Date.now();
+    progress.fcHistory[key] = {
+      sourceKey: key,
+      label: getFcSourceLabel(key),
+      total,
+      currentPos: curPos,
+      maxPos: nextMax,
+      completed: nextCompleted,
+      completedAt: nextCompleted ? ((prev && prev.completedAt) || now) : null,
+      updatedAt: now,
+    };
+    saveProgress();
+  }
+
+  function backfillFcHistoryFromDeckSaves() {
+    if (!progress.fcHistory || typeof progress.fcHistory !== "object") {
+      progress.fcHistory = {};
+    }
+    let changed = false;
+    Object.entries(fcDeckSaves).forEach(([key, raw]) => {
+      if (!raw || typeof raw !== "object") return;
+      const total = (Array.isArray(raw.queueIds) && raw.queueIds.length)
+        ? raw.queueIds.length
+        : (Array.isArray(raw.allIds) ? raw.allIds.length : 0);
+      const idx = raw.idx || 0;
+      if (total <= 0 || idx <= 0) return;
+      const pos = Math.min(idx + 1, total);
+      if (!progress.fcHistory[key]) {
+        const ts = raw.updatedAt || Date.now();
+        const done = pos >= total;
+        progress.fcHistory[key] = {
+          sourceKey: key,
+          label: getFcSourceLabel(key),
+          total,
+          currentPos: pos,
+          maxPos: done ? total : pos,
+          completed: done,
+          completedAt: done ? ts : null,
+          updatedAt: ts,
+        };
+        changed = true;
+      }
+    });
+    if (changed) saveProgress();
   }
 
   function getSavedFcDeck(sourceKey) {
@@ -403,8 +488,20 @@
       const t = sourceKey.slice(6);
       return TOPIC_VI[t] || t;
     }
+    const presetLabels = {
+      all: "Tất cả câu hỏi",
+      mistakes: "Câu từng làm sai",
+      bookmarks: "Câu đã lưu",
+      unmastered: "Câu chưa thuộc",
+      confusing: "Câu dễ nhầm lẫn",
+      "confusing:1": "Câu dễ nhầm lẫn (Mức 1)",
+      "confusing:2": "Câu dễ nhầm lẫn (Mức 2)",
+    };
+    if (presetLabels[sourceKey]) return presetLabels[sourceKey];
     return "Flashcard";
   }
+
+  backfillFcHistoryFromDeckSaves();
 
   let fcResumePending = null;
   function closeFcResumeModal({ cancelled = false } = {}) {
@@ -2298,6 +2395,7 @@
       $("fcCounterText").textContent = `Hoàn thành ${totalInit}/${totalInit} thẻ`;
       $("fcStatsText").textContent = `Đã nhớ: ${fc.knownCount} · Lượt ôn lại: ${fc.reviewCount}`;
       $("fcProgressFill").style.width = "100%";
+      recordFcHistoryProgress(fc, { forceRecord: true });
       if (!skipSync) syncHash(false);
       return;
     }
@@ -2446,6 +2544,7 @@
     if (!fc || !fc.queue.length) return;
     fc.flipped = !fc.flipped;
     $("fcCard").classList.toggle("flipped", fc.flipped);
+    recordFcHistoryProgress(fc, { forceRecord: true });
     saveSessions();
   }
 
@@ -3493,26 +3592,94 @@
 
   // ==================== HISTORY VIEW ====================
   function renderHistory() {
-    if (!progress.history.length) {
-      $("historyList").innerHTML = `<div class="empty-state">Bạn chưa hoàn thành bài thi hoặc phiên ôn tập nào. Hãy chọn một đề thi ở Trang chủ để bắt đầu nhé!</div>`;
+    syncCurrentFcToDeckSaves();
+    const fcEntries = Object.values((progress.fcHistory && typeof progress.fcHistory === "object") ? progress.fcHistory : {})
+      .filter(e => e && e.sourceKey && e.total > 0)
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    const quizEntries = Array.isArray(progress.history) ? progress.history : [];
+
+    if (!fcEntries.length && !quizEntries.length) {
+      $("historyList").innerHTML = `<div class="empty-state">Bạn chưa hoàn thành bài thi, phiên ôn tập hoặc bộ Flashcard nào. Hãy chọn một đề thi ở Trang chủ để bắt đầu nhé!</div>`;
       return;
     }
-    $("historyList").innerHTML = progress.history.map(h => {
-      const dateStr = new Date(h.date).toLocaleString("vi-VN");
-      const grade = ((h.score / h.total) * 10).toFixed(2);
-      const pass = h.pct >= 50;
-      return `
-        <div class="history-card">
-          <div>
-            <div style="font-weight:700;font-size:0.98rem;">${escHtml(h.title)}</div>
-            <div class="exam-meta">${h.mode === "exam" ? "Thi 60'" : "Ôn tập"} · ${dateStr} · ${formatTime(h.durationSec)}</div>
+
+    const parts = [];
+
+    if (fcEntries.length) {
+      const fcHtml = fcEntries.map(e => {
+        const label = getFcSourceLabel(e.sourceKey) || e.label || "Flashcard";
+        const total = e.total || 1;
+        const isDone = !!e.completed;
+        const displayPos = isDone ? total : Math.max(1, Math.min(e.currentPos || e.maxPos || 1, total));
+        const pct = isDone ? 100 : Math.round((displayPos / total) * 100);
+        const dateStr = e.updatedAt ? new Date(e.updatedAt).toLocaleString("vi-VN") : "";
+        const statusText = isDone
+          ? `Đã xong · ${total}/${total} (100%)`
+          : `Thẻ ${displayPos}/${total} · ${pct}%`;
+        const metaExtra = isDone && e.currentPos && e.currentPos < total
+          ? ` · Đang ôn lại thẻ ${e.currentPos}/${total}`
+          : "";
+        return `
+          <div class="history-card history-fc-card">
+            <div class="history-fc-main">
+              <div style="font-weight:700;font-size:0.98rem;">${escHtml(label)}</div>
+              <div class="exam-meta">Flashcard${dateStr ? ` · ${dateStr}` : ""}${metaExtra}</div>
+              <div class="history-fc-bar">
+                <div class="history-fc-bar-fill ${isDone ? "is-done" : ""}" style="width:${pct}%"></div>
+              </div>
+            </div>
+            <div class="history-fc-right">
+              <span class="exam-score-tag ${isDone ? "" : "in-progress"}" style="font-size:0.84rem;padding:0.26rem 0.65rem;">
+                ${isDone ? "✓ " : ""}${statusText}
+              </span>
+              <button class="btn btn-sm ${isDone ? "btn-outline" : "btn-primary"}" data-history-fc="${escHtml(e.sourceKey)}">
+                ${isDone ? "Ôn lại" : "Học tiếp"}
+              </button>
+            </div>
           </div>
-          <span class="exam-score-tag ${pass ? "" : "fail"}" style="font-size:0.88rem;padding:0.28rem 0.65rem;">
-            ${grade}đ (${h.score}/${h.total} · ${h.pct}%)
-          </span>
+        `;
+      }).join("");
+
+      parts.push(`
+        <div class="history-section">
+          <div class="history-section-title">${uiIcon("flashcard")}<span>Tiến độ Flashcard (${fcEntries.length})</span></div>
+          <div class="history-list">${fcHtml}</div>
         </div>
-      `;
-    }).join("");
+      `);
+    }
+
+    if (quizEntries.length) {
+      const quizHtml = quizEntries.map(h => {
+        const dateStr = new Date(h.date).toLocaleString("vi-VN");
+        const grade = ((h.score / h.total) * 10).toFixed(2);
+        const pass = h.pct >= 50;
+        return `
+          <div class="history-card">
+            <div>
+              <div style="font-weight:700;font-size:0.98rem;">${escHtml(h.title)}</div>
+              <div class="exam-meta">${h.mode === "exam" ? "Thi 60'" : "Ôn tập"} · ${dateStr} · ${formatTime(h.durationSec)}</div>
+            </div>
+            <span class="exam-score-tag ${pass ? "" : "fail"}" style="font-size:0.88rem;padding:0.28rem 0.65rem;">
+              ${grade}đ (${h.score}/${h.total} · ${h.pct}%)
+            </span>
+          </div>
+        `;
+      }).join("");
+
+      parts.push(`
+        <div class="history-section">
+          <div class="history-section-title">${uiIcon("exam")}<span>Lịch sử Thi & Ôn tập (${quizEntries.length})</span></div>
+          <div class="history-list">${quizHtml}</div>
+        </div>
+      `);
+    }
+
+    $("historyList").innerHTML = parts.join("");
+    $("historyList").querySelectorAll("[data-history-fc]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        openFlashcardDeck(btn.dataset.historyFc, { switchView: true });
+      });
+    });
   }
 
   // ==================== CLEAN HISTORY API ROUTER ====================
@@ -3987,8 +4154,24 @@
     fcFlip();
   });
   $("btnFcFlip").addEventListener("click", fcFlip);
-  $("btnFcPrev").addEventListener("click", () => { if (fc && fc.queue.length) { fc.idx = (fc.idx - 1 + fc.queue.length) % fc.queue.length; fc.flipped = false; renderFlashcard(); } });
-  $("btnFcNext").addEventListener("click", () => { if (fc && fc.queue.length) { fc.idx = (fc.idx + 1) % fc.queue.length; fc.flipped = false; renderFlashcard(); } });
+  $("btnFcPrev").addEventListener("click", () => {
+    if (fc && fc.queue.length) {
+      const oldIdx = fc.idx;
+      fc.idx = (fc.idx - 1 + fc.queue.length) % fc.queue.length;
+      fc._wrappedBack = oldIdx === 0 && fc.queue.length > 1;
+      fc.flipped = false;
+      renderFlashcard();
+    }
+  });
+  $("btnFcNext").addEventListener("click", () => {
+    if (fc && fc.queue.length) {
+      fc._wrappedBack = false;
+      fc.idx = (fc.idx + 1) % fc.queue.length;
+      fc.flipped = false;
+      if (fc.queue.length === 1) recordFcHistoryProgress(fc, { forceRecord: true });
+      renderFlashcard();
+    }
+  });
   $("btnFcBookmark").addEventListener("click", (e) => {
     e.stopPropagation();
     if (!fc || !fc.queue.length) return;
@@ -4072,7 +4255,7 @@
   });
   $("btnResetProgress").addEventListener("click", () => {
     if (!confirm("Xóa toàn bộ lịch sử thi, thống kê câu đúng/sai, câu đã lưu và phiên học đang lưu?")) return;
-    progress = { mastered: {}, mistakes: {}, bookmarks: {}, examBest: {}, history: [] };
+    progress = { mastered: {}, mistakes: {}, bookmarks: {}, examBest: {}, history: [], fcHistory: {} };
     pauseTimer();
     session = null;
     fc = null;
