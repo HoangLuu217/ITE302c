@@ -2376,6 +2376,7 @@
       $("fcCounterText").textContent = "0 thẻ";
       $("fcStatsText").textContent = "";
       $("fcProgressFill").style.width = "0%";
+      if ($("fcJumpForm")) $("fcJumpForm").style.display = "none";
       if (!skipSync) syncHash(false);
       return;
     }
@@ -2395,6 +2396,7 @@
       $("fcCounterText").textContent = `Hoàn thành ${totalInit}/${totalInit} thẻ`;
       $("fcStatsText").textContent = `Đã nhớ: ${fc.knownCount} · Lượt ôn lại: ${fc.reviewCount}`;
       $("fcProgressFill").style.width = "100%";
+      if ($("fcJumpForm")) $("fcJumpForm").style.display = "none";
       recordFcHistoryProgress(fc, { forceRecord: true });
       if (!skipSync) syncHash(false);
       return;
@@ -2411,6 +2413,10 @@
     $("fcCounterText").textContent = `Thẻ ${fc.idx + 1} / ${fc.queue.length}`;
     $("fcStatsText").textContent = `${pct}%`;
     $("fcProgressFill").style.width = `${pct}%`;
+    if ($("fcJumpForm")) {
+      $("fcJumpForm").style.display = fc.queue.length > 1 ? "inline-flex" : "none";
+      if ($("fcJumpInput")) $("fcJumpInput").placeholder = `1–${fc.queue.length}`;
+    }
 
     $("fcCard").classList.toggle("flipped", fc.flipped);
 
@@ -4153,6 +4159,33 @@
     if (sel && sel.length > 0) return;
     fcFlip();
   });
+  if ($("fcJumpForm")) {
+    $("fcJumpForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!fc || !fc.queue.length) return;
+      const input = $("fcJumpInput");
+      const raw = (input ? input.value : "").trim().replace(/^[qQ#]+/, "");
+      const num = parseInt(raw, 10);
+      if (isNaN(num)) {
+        showToast(`Nhập số câu từ 1 đến ${fc.queue.length}`);
+        if (input) input.focus();
+        return;
+      }
+      const total = fc.queue.length;
+      const target = Math.max(1, Math.min(num, total));
+      fc._wrappedBack = false;
+      fc.idx = target - 1;
+      fc.flipped = false;
+      if (input) {
+        input.value = "";
+        input.blur();
+      }
+      renderFlashcard();
+      if (num < 1 || num > total) {
+        showToast(`Bộ thẻ có ${total} câu — đã chuyển tới thẻ ${target}`);
+      }
+    });
+  }
   $("btnFcFlip").addEventListener("click", fcFlip);
   $("btnFcPrev").addEventListener("click", () => {
     if (fc && fc.queue.length) {

@@ -43,7 +43,7 @@
   <link rel="apple-touch-icon-precomposed" sizes="180x180" href="icons/apple-touch-icon.png?v=3" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=3" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3" />
-  <link rel="stylesheet" href="styles.css?v=30" />
+  <link rel="stylesheet" href="styles.css?v=31" />
 </head>
 <body>
   <!-- ==================== GLOBAL LIQUID GLASS TOPBAR ==================== -->
@@ -413,7 +413,13 @@
 
       <div class="fc-stage-wrap">
         <div class="fc-progress-row">
-          <span id="fcCounterText">Thẻ 1 / 404</span>
+          <div class="fc-progress-left">
+            <span id="fcCounterText">Thẻ 1 / 404</span>
+            <form class="fc-jump-form" id="fcJumpForm" autocomplete="off">
+              <input type="text" inputmode="numeric" id="fcJumpInput" class="fc-jump-input" placeholder="Đi tới..." aria-label="Nhập số câu để đi đến" />
+              <button type="submit" id="btnFcJump" class="fc-jump-btn">Đi</button>
+            </form>
+          </div>
           <span id="fcStatsText">0%</span>
         </div>
         <div class="fc-progress-bar">
@@ -1010,6 +1016,6 @@
   <script src="quiz_data.js"></script>
   <script src="translations_vi.js?v=1"></script>
   <script src="confusing_data.js?v=2"></script>
-  <script src="app.js?v=26"></script>
+  <script src="app.js?v=27"></script>
 </body>
 </html>
