@@ -43,7 +43,7 @@
   <link rel="apple-touch-icon-precomposed" sizes="180x180" href="icons/apple-touch-icon.png?v=3" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=3" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3" />
-  <link rel="stylesheet" href="styles.css?v=28" />
+  <link rel="stylesheet" href="styles.css?v=29" />
 </head>
 <body>
   <!-- ==================== GLOBAL LIQUID GLASS TOPBAR ==================== -->
@@ -414,7 +414,7 @@
       <div class="fc-stage-wrap">
         <div class="fc-progress-row">
           <span id="fcCounterText">Thẻ 1 / 404</span>
-          <span id="fcStatsText">Đã nhớ: 0 · Ôn lại: 0</span>
+          <span id="fcStatsText">0%</span>
         </div>
         <div class="fc-progress-bar">
           <div class="fc-progress-fill" id="fcProgressFill" style="width:0%"></div>
@@ -489,9 +489,7 @@
 
           <div class="fc-actions-bar">
             <button class="btn btn-secondary" id="btnFcPrev">← Trước</button>
-            <button class="btn btn-danger-outline" id="btnFcDontKnow">Chưa nhớ</button>
             <button class="btn btn-outline" id="btnFcFlip" title="Lật thẻ (Phím ↓ / Space)">↻ Lật thẻ</button>
-            <button class="btn btn-success" id="btnFcKnow">Đã nhớ ✓</button>
             <button class="btn btn-secondary" id="btnFcNext">Tiếp →</button>
           </div>
         </div>
@@ -876,7 +874,7 @@
               <circle class="gp-dot" cx="418" cy="245" r="5" />
               <image href="icons/xbox/dpad.svg" x="14" y="247" width="24" height="24" />
               <text class="gp-lbl-t" x="46" y="257">D-Pad 4 hướng</text>
-              <text class="gp-lbl-s" x="46" y="272">◀ Chưa nhớ · ▶ Đã nhớ</text>
+              <text class="gp-lbl-s" x="46" y="272">◀▶ Di chuyển nút</text>
               <text class="gp-lbl-s" x="46" y="286">▲▼ Chọn đáp án A–D</text>
             </g>
 
@@ -947,7 +945,6 @@
             <div class="gp-help-card-title">Flashcard 3D</div>
             <ul class="gp-map-list">
               <li><img class="xb-ic" src="icons/xbox/a.svg" alt="A" /><span>Lật thẻ 3D</span><img class="xb-ic" src="icons/xbox/b.svg" alt="B" /><span>Lưu thẻ</span></li>
-              <li><img class="xb-ic" src="icons/xbox/dpad-lr.svg" alt="◀▶" /><span>◀ Chưa nhớ · ▶ Đã nhớ ✓</span></li>
               <li><img class="xb-ic xb-w" src="icons/xbox/lb.svg" alt="LB" /><img class="xb-ic xb-w" src="icons/xbox/rb.svg" alt="RB" /><span>Thẻ trước / Thẻ tiếp</span></li>
               <li><img class="xb-ic" src="icons/xbox/y.svg" alt="Y" /><span>Dịch VI</span><img class="xb-ic" src="icons/xbox/x.svg" alt="X" /><span>Ảnh ↔ Chữ</span><img class="xb-ic" src="icons/xbox/r3.svg" alt="R3" /><span>Mở rộng</span></li>
             </ul>
@@ -1013,6 +1010,6 @@
   <script src="quiz_data.js"></script>
   <script src="translations_vi.js?v=1"></script>
   <script src="confusing_data.js?v=2"></script>
-  <script src="app.js?v=24"></script>
+  <script src="app.js?v=25"></script>
 </body>
 </html>

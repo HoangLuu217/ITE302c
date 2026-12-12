@@ -308,7 +308,9 @@
   function deserializeFc(raw) {
     if (!raw || !Array.isArray(raw.allIds)) return null;
     const allCards = raw.allIds.map(id => allById.get(id)).filter(Boolean);
-    const queue = (raw.queueIds || []).map(id => allById.get(id)).filter(Boolean);
+    const queueRaw = (raw.queueIds || []).map(id => allById.get(id)).filter(Boolean);
+    const seen = new Set(queueRaw.map(q => q.id));
+    const queue = [...queueRaw, ...allCards.filter(q => !seen.has(q.id))];
     if (!allCards.length) return null;
     return {
       sourceKey: raw.sourceKey || "all",
@@ -346,7 +348,7 @@
       deck.allCards.length > 0 &&
       Array.isArray(deck.queue) &&
       deck.queue.length > 0 &&
-      (deck.idx > 0 || deck.knownCount > 0 || deck.reviewCount > 0)
+      deck.idx > 0
     );
   }
 
@@ -453,10 +455,9 @@
       return;
     }
 
-    const total = savedDeck.allCards.length;
     const rem = savedDeck.queue.length;
     const curPos = Math.min(savedDeck.idx + 1, rem);
-    const pct = Math.round((savedDeck.knownCount / Math.max(1, total)) * 100);
+    const pct = Math.round((curPos / Math.max(1, rem)) * 100);
     const label = getFcSourceLabel(key);
 
     $("fcResumeSummary").innerHTML = `
@@ -465,8 +466,7 @@
         <div class="fc-progress-fill" style="width:${pct}%"></div>
       </div>
       <div style="color:var(--text-muted); font-size:0.86rem;">
-        • Đang dừng ở: <strong style="color:var(--text);">Thẻ ${curPos} / ${rem}</strong> (tổng ${total} thẻ)<br/>
-        • Đã nhớ: <strong style="color:var(--ok);">${savedDeck.knownCount}/${total} (${pct}%)</strong> · Ôn lại: <strong style="color:var(--text);">${savedDeck.reviewCount}</strong>
+        • Đang dừng ở: <strong style="color:var(--text);">Thẻ ${curPos} / ${rem} (${pct}%)</strong>
       </div>
     `;
 
@@ -1288,10 +1288,11 @@
         </div>
       `);
     }
-    if (fc && fc.queue.length > 0 && (fc.idx > 0 || fc.knownCount > 0 || fc.reviewCount > 0)) {
+    if (fc && fc.queue.length > 0 && fc.idx > 0) {
+      const pct = Math.round(((fc.idx + 1) / fc.queue.length) * 100);
       chips.push(`
         <div class="resume-chip" data-resume="flashcard">
-          ${uiIcon("flashcard")}<span>Flashcard — Thẻ ${fc.idx + 1}/${fc.queue.length} (${fc.knownCount}/${fc.allCards.length})</span>
+          ${uiIcon("flashcard")}<span>Flashcard — Thẻ ${fc.idx + 1}/${fc.queue.length} (${pct}%)</span>
           <span class="resume-chip-close" data-dismiss="flashcard" title="Đóng">✕</span>
         </div>
       `);
@@ -2308,9 +2309,9 @@
     if (fc.idx < 0) fc.idx = fc.queue.length - 1;
 
     const q = fc.queue[fc.idx];
-    const pct = Math.round((fc.knownCount / totalInit) * 100);
+    const pct = Math.round(((fc.idx + 1) / fc.queue.length) * 100);
     $("fcCounterText").textContent = `Thẻ ${fc.idx + 1} / ${fc.queue.length}`;
-    $("fcStatsText").textContent = `Đã nhớ: ${fc.knownCount}/${totalInit} · Ôn lại: ${fc.reviewCount}`;
+    $("fcStatsText").textContent = `${pct}%`;
     $("fcProgressFill").style.width = `${pct}%`;
 
     $("fcCard").classList.toggle("flipped", fc.flipped);
@@ -2446,35 +2447,6 @@
     fc.flipped = !fc.flipped;
     $("fcCard").classList.toggle("flipped", fc.flipped);
     saveSessions();
-  }
-
-  function fcMarkKnow() {
-    if (!fc || !fc.queue.length) return;
-    const q = fc.queue[fc.idx];
-    progress.mastered[q.cid] = true;
-    delete progress.mistakes[q.cid];
-    saveProgress();
-
-    fc.queue.splice(fc.idx, 1);
-    fc.knownCount += 1;
-    fc.flipped = false;
-    if (fc.idx >= fc.queue.length) fc.idx = 0;
-    renderFlashcard();
-  }
-
-  function fcMarkDontKnow() {
-    if (!fc || !fc.queue.length) return;
-    const q = fc.queue[fc.idx];
-    delete progress.mastered[q.cid];
-    progress.mistakes[q.cid] = (progress.mistakes[q.cid] || 0) + 1;
-    saveProgress();
-
-    const [card] = fc.queue.splice(fc.idx, 1);
-    fc.queue.push(card);
-    fc.reviewCount += 1;
-    fc.flipped = false;
-    if (fc.idx >= fc.queue.length) fc.idx = 0;
-    renderFlashcard();
   }
 
   // ==================== SMART LEARN MODE (ADAPTIVE 0/2 -> 1/2 -> 2/2) ====================
@@ -4015,8 +3987,6 @@
     fcFlip();
   });
   $("btnFcFlip").addEventListener("click", fcFlip);
-  $("btnFcKnow").addEventListener("click", fcMarkKnow);
-  $("btnFcDontKnow").addEventListener("click", fcMarkDontKnow);
   $("btnFcPrev").addEventListener("click", () => { if (fc && fc.queue.length) { fc.idx = (fc.idx - 1 + fc.queue.length) % fc.queue.length; fc.flipped = false; renderFlashcard(); } });
   $("btnFcNext").addEventListener("click", () => { if (fc && fc.queue.length) { fc.idx = (fc.idx + 1) % fc.queue.length; fc.flipped = false; renderFlashcard(); } });
   $("btnFcBookmark").addEventListener("click", (e) => {
@@ -4222,8 +4192,6 @@
       if (!fc || !fc.queue.length) return;
       if (e.key === " " || e.code === "Space" || e.key === "ArrowDown") { e.preventDefault(); if (!e.repeat) fcFlip(); }
       else if (key === "t") { e.preventDefault(); setFcFrontMode(fcFrontMode === "image" ? "text" : "image"); }
-      else if (key === "1") { e.preventDefault(); fcMarkDontKnow(); }
-      else if (key === "2") { e.preventDefault(); fcMarkKnow(); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); $("btnFcPrev").click(); }
       else if (e.key === "ArrowRight") { e.preventDefault(); $("btnFcNext").click(); }
       else if (key === "i") { e.preventDefault(); $("btnFcImageFront").click(); }
@@ -4598,7 +4566,6 @@
       html =
         hint(xbIcon("a"), "Lật") +
         hint(xbIcon("b"), "Lưu") +
-        hint(xbIcon("dpad-lr"), "Chưa/Đã nhớ") +
         hint(xbIcon("lb", "xb-w") + xbIcon("rb", "xb-w"), "Thẻ") +
         hint(xbIcon("y"), "Dịch VI") +
         hint(xbIcon("x"), "Ảnh/Chữ") +
@@ -4695,24 +4662,6 @@
     }
 
     const v = activeViewName();
-
-    // Flashcard fast D-Pad left/right = Chưa nhớ / Đã nhớ (Left Stick stays strictly for menu/button focus!)
-    if (source === "dpad" && v === "flashcard" && fc && fc.queue.length) {
-      const inTopControls = gpFocusEl && gpFocusEl.isConnected && !!gpFocusEl.closest("#fcToolbar, .fc-head-tools, #fcMobileBar");
-      if (!inTopControls && (dir === "left" || dir === "right")) {
-        clearGpFocus();
-        if (dir === "left") {
-          fcMarkDontKnow();
-          gpRumble("err");
-          showToast("Chưa nhớ — sẽ ôn lại sau");
-        } else {
-          fcMarkKnow();
-          gpRumble("ok");
-          showToast("Đã nhớ ✓");
-        }
-        return;
-      }
-    }
 
     moveSpatialFocus(dir);
   }
